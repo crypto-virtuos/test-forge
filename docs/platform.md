@@ -1,5 +1,7 @@
 # TestForge · 平台配置与部署手册
 
+[全功能手册](features.md) · [四项专项巡检](watch.md)
+
 [从零开始](tutorial.md) · [首页](../README.md) · [接口用例规范](cases.md) · [模板](../dashboard/templates.json) · [实际集成验收](../dashboard/integrations.py)
 
 ## 五分钟演示
@@ -33,6 +35,8 @@ python3.12 -m venv .venv
 | TF_SQLITE | SQLite 文件路径，独立演示可使用不同文件 |
 | TF_PYTHON / TF_K6 / TF_CHROME | 可执行文件路径，默认查找本地环境 |
 | TF_PAGE_URL / TF_LARK_WEBHOOK | 授权页面与 Lark 自定义机器人 Webhook。启用 notify 后发送异常与恢复通知。当前支持无需额外签名的机器人 |
+| TF_CHAIN_RPC | EVM 节点地址，读取链 ID 与最新区块 |
+| TF_BOOK_URL / TF_LEDGER_URL | 盘口和现货账务快照 GET 地址，见[协议和本地练习](watch.md) |
 | TF_INSPECT_URL | 授权的只读 GET 接口完整地址，见[巡检中心](monitor.md) |
 | TF_LLM_URL / TF_LLM_MODEL / TF_LLM_KEY | 兼容 Chat Completions 的完整接口、模型名和可选密钥。模型须支持 JSON 对象输出 |
 | TF_DESIGN_PNG | 960 × 540、4 MB 以内的已导出设计稿 PNG 的绝对路径 |
@@ -42,7 +46,7 @@ python3.12 -m venv .venv
 ## 已实现范围
 
 - 接口与对账沿用 [Python 执行器](../forge.py)。管理台的 API 任务只访问本地 Mock。真实测试环境 GET 通过 CLI 的 --base-url 运行。现货对账只读独立快照。
-- 巡检使用新的 Chromium 上下文访问目标，检查加载期 HTTP 错误、失败请求、脚本异常、关键元素文案和水平溢出。默认只显示预览。可配置连续失败门槛、重复抑制和恢复通知。只对授权页面启用。
+- 页面巡检使用新的 Chromium 上下文访问目标，检查加载期 HTTP 错误、失败请求、脚本异常、关键元素文案和水平溢出。默认只显示预览。可配置连续失败门槛、重复抑制和恢复通知。只对授权页面启用。
 - AI 评审有 rules、manual、llm 三种模式。离线规则仅生成检查清单。模型模式发送需求、验收断言与上轮反馈，第一轮未达标时最多重试一次。模型返回 cases 数组，每项包含 title、tag、steps、expected。正常、异常、权限、步骤预期完整、标题唯一各 10 分，另 50 分按断言在预期结果中的逐字覆盖比例向下取整。阈值可调，评分不证明业务正确性。人工验收后再编写执行脚本。
 - Appium 创建 UiAutomator2 或 XCUITest 会话，按 accessibility id 检查可见性和文本，最后退出会话。准备 Android SDK 或 macOS 上的 Xcode、对应驱动和已授权测试设备。用实际设备的 appium:udid 及 appium:appPackage、appium:appActivity 或 appium:bundleId 填充能力。未包含设备农场或任意步骤录制。
 - 视觉回归通过本地 stdio MCP 的 design_reference 工具读已导出的 PNG，将页面固定为同尺寸，用 OpenCV 标记任一颜色通道变化超过 24 的像素并计算占比。未直连 Figma 云服务，动态区域需自行准备稳定数据。截图包含页面内容，请使用脱敏页面。

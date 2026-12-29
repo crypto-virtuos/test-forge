@@ -1,4 +1,6 @@
-# 八类任务实操
+# 八类基础任务实操
+
+[全功能手册](features.md) · [四项专项巡检](watch.md)
 
 [入门教程](tutorial.md) · [外部接入](connections.md) · [性能实验室](performance.md) · [返回首页](../README.md)
 

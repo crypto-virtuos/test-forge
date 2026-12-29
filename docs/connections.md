@@ -1,5 +1,7 @@
 # 将 TestForge 接到自己的测试环境
 
+[全功能手册](features.md) · [四项专项巡检](watch.md)
+
 [返回首页](../README.md) · [先做离线练习](labs.md) · [配置项速查](platform.md) · [执行节点](performance.md#并行节点池)
 
 以下示例用于 macOS 或 Linux 本机启动。只使用有权限的测试环境和脱敏数据。示例中的 example.invalid、应用标识和设备号都是占位值，替换后再执行。无需一次配置所有服务。

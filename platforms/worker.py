@@ -4,7 +4,7 @@ import sys
 from time import perf_counter
 
 from forge import run
-from platforms import review, probes, special, monitor
+from platforms import review, probes, special, monitor, watch
 
 
 def dispatch(kind, cfg):
@@ -12,10 +12,10 @@ def dispatch(kind, cfg):
         if set(cfg) != {kind}:
             raise ValueError("用例分组与任务类型不符")
         return run(cfg)
-    handlers = {"review": review.assess, "inspect": probes.inspect_page, "httpcheck": lambda c: monitor.monitor("httpcheck", c), "visual": probes.visual,
+    handlers = {"review": review.assess, "visual": probes.visual,
                 "app": special.app, "ws": special.sequence, "load": special.load}
     started = perf_counter()
-    rows = handlers[kind](cfg)
+    rows = monitor.monitor(kind, cfg) if kind in watch.PROBES or kind in ("inspect", "httpcheck") else handlers[kind](cfg)
     for row in rows:
         row.setdefault("ms", round((perf_counter() - started) * 1000, 2))
         row["group"] = kind

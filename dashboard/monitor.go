@@ -34,3 +34,11 @@ func (s Store) monitorInput(run, task int64, origin, kind, config string) (strin
 	data, err := json.Marshal(cfg)
 	return string(data), err
 }
+
+func isMonitor(kind string) bool {
+	switch kind {
+	case "inspect", "httpcheck", "chain", "book", "ledger", "host":
+		return true
+	}
+	return false
+}

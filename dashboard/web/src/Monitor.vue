@@ -1,4 +1,7 @@
 <script setup>
+import { watches, monitorTypes } from './watch.js'
+import { Blocks, Server, BookOpen, ChartNoAxesCombined } from 'lucide-vue-next'
+const icons = { chain: Blocks, host: Server, ledger: BookOpen, book: ChartNoAxesCombined }
 import { computed, ref } from 'vue'
 import { Play, Pencil, Activity, Globe, MonitorSmartphone, ArrowRight } from 'lucide-vue-next'
 const props = defineProps({ tasks: Array, runs: Array })
@@ -15,7 +18,7 @@ const stamp = (seconds) =>
 const names = { failed: '异常', error: '中断', passed: '正常', idle: '暂无结果' }
 const cards = computed(() =>
   props.tasks
-    .filter((t) => ['inspect', 'httpcheck'].includes(t.kind))
+    .filter((t) => Object.hasOwn(monitorTypes, t.kind))
     .map((task) => {
       const all = props.runs.filter((r) => r.taskId === task.id && r.kind === task.kind)
       const samples = all.filter((r) => r.source !== 'retry' && names[r.status])
@@ -54,6 +57,11 @@ const visible = computed(() =>
         <Globe /><span>新建接口巡检<small>只读 GET · HTTP 状态、字段、延迟</small></span
         ><ArrowRight />
       </button>
+      <button v-for="(w, k) in watches" :key="k" @click="$emit('create', k)">
+        <component :is="icons[k]" /><span
+          >新建{{ w.name }}<small>{{ w.desc }}</small></span
+        ><ArrowRight />
+      </button>
     </div>
     <div class="filters">
       <button
@@ -75,11 +83,16 @@ const visible = computed(() =>
           }}</span>
         </div>
         <p>
-          {{ t.kind === 'inspect' ? '页面' : '接口' }} ·
-          {{ t.config.target === 'demo' ? '本地演示' : '已配置环境' }} ·
-          {{ t.every ? t.every + ' 秒一次' : '手动' }} · 连续 {{ t.config.failures ?? 1 }} 次异常{{
-            t.config.notify ? '通知 Lark' : '预览告警'
+          {{ monitorTypes[t.kind] }} ·
+          {{
+            t.kind === 'host'
+              ? '执行机实测'
+              : t.config.target === 'demo'
+                ? '本地演示'
+                : '已配置环境'
           }}
+          · {{ t.every ? t.every + ' 秒一次' : '手动' }} · 连续
+          {{ t.config.failures ?? 1 }} 次异常{{ t.config.notify ? '通知 Lark' : '预览告警' }}
         </p>
         <div class="stats">
           <div>
@@ -139,7 +152,7 @@ const visible = computed(() =>
   font-weight: 600;
   gap: 16px;
 }
-.launchers button + button {
+.launchers button:nth-child(even) {
   background: #0a5754;
 }
 .launchers button:hover {

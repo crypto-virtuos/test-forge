@@ -1,4 +1,5 @@
 <script setup>
+import { watches, monitorTypes } from './watch.js'
 import Monitor from './Monitor.vue'
 import Toolbox from './Toolbox.vue'
 import Bench from './Bench.vue'
@@ -44,8 +45,7 @@ const nav = [
 const kinds = {
   api: '接口回归',
   spot: '资金对账',
-  inspect: '页面巡检',
-  httpcheck: '接口巡检',
+  ...monitorTypes,
   review: '用例评审',
   visual: '视觉回归',
   app: 'App 双端',
@@ -53,6 +53,7 @@ const kinds = {
   load: '性能压测',
 }
 const tips = {
+  ...Object.fromEntries(Object.entries(watches).map(([k, v]) => [k, v.tip])),
   httpcheck:
     '演示使用本机 Mock。已配置环境仅读取服务端 TF_INSPECT_URL。断言示例 {"data.status":"ok"}。',
   api: '本地 Mock · 检查 GET 状态码和 JSON 字段',
@@ -65,6 +66,7 @@ const tips = {
   load: '本机只读 Mock · 阶梯和突增至少 2 VU、6 秒。资源要求填 0 表示不限制。',
 }
 const lessons = {
+  ...Object.fromEntries(Object.entries(watches).map(([k, v]) => [k, v.steps])),
   httpcheck: [
     '默认健康检查预期 HTTP 200，字段 status 为 ok。',
     '开启本地故障演练，连续执行两次查看告警预览，第三次验证静默。',
@@ -264,7 +266,7 @@ async function save(start) {
       (!Array.isArray(config[t.kind]) || !config[t.kind].length)
     )
       throw Error('至少需要一条用例')
-    if (['inspect', 'httpcheck'].includes(t.kind)) {
+    if (Object.hasOwn(monitorTypes, t.kind)) {
       const { failures = 1, budget = 0 } = config
       if (
         !Number.isInteger(failures) ||
@@ -275,7 +277,12 @@ async function save(start) {
         budget > 60000
       )
         throw Error('告警门槛为 1–20 次，耗时上限为 0–60000 ms，均需整数')
-      if (t.kind === 'inspect') {
+      if (watches[t.kind]) {
+        for (const [key, label, min, max] of watches[t.kind].fields) {
+          if (!Number.isInteger(config[key]) || config[key] < min || config[key] > max)
+            throw Error(label + ' 需为 ' + min + '–' + max + ' 的整数')
+        }
+      } else if (t.kind === 'inspect') {
         if (
           !Array.isArray(config.checkpoints ?? []) ||
           (config.checkpoints?.length ?? 0) > 4 ||
@@ -440,7 +447,7 @@ onUnmounted(() => {
                   '最近 100 条 · 点击记录查看断言和执行快照',
                   '本地只读压测 · 执行机与 Mock 服务共享资源',
                   '12 个工具 · 输入不上传，支持导入及导出 JSON',
-                  '页面与接口 · 定时执行、异常跟踪和恢复通知',
+                  '页面、接口、链上、行情、账务与资源 · 定时执行和恢复通知',
                 ][page]
               }}
             </p>
@@ -720,10 +727,19 @@ onUnmounted(() => {
                 {{ r.monitor.opened ? '告警中' : '无活动告警' }}
               </p>
               <p>
-                {{ r.detail.viewport || 'HTTP ' + (r.detail.status ?? '无响应') }} ·
-                {{ r.detail.checks }} 项检查 · {{ r.detail.elapsed }} ms ·
+                {{
+                  r.detail.title || r.detail.viewport || 'HTTP ' + (r.detail.status ?? '无响应')
+                }}
+                · <span v-if="r.detail.checks != null">{{ r.detail.checks }} 项检查 ·</span>
+                {{ r.detail.elapsed }} ms ·
                 {{ r.detail.budget ? '耗时上限 ' + r.detail.budget + ' ms' : '无耗时门槛' }}
               </p>
+              <div class="readouts" v-if="r.detail.metrics">
+                <div v-for="(v, k) in r.detail.metrics" :key="k">
+                  <small>{{ k }}</small
+                  ><strong>{{ v }}</strong>
+                </div>
+              </div>
               <p v-if="r.detail.evidence">{{ r.detail.evidence }}</p>
             </div>
             <LoadResult v-else-if="r.detail?.machine || r.detail?.nodes" :stats="r.detail" />

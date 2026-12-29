@@ -149,5 +149,57 @@
         }
       ]
     }
+  },
+  {
+    "kind": "chain",
+    "name": "链上巡检 · EVM 节点",
+    "config": {
+      "target": "demo",
+      "chain_id": 1,
+      "age": 60,
+      "budget": 0,
+      "failures": 2,
+      "simulate": false,
+      "notify": false
+    }
+  },
+  {
+    "kind": "book",
+    "name": "行情巡检 · 盘口质量",
+    "config": {
+      "target": "demo",
+      "spread": 50,
+      "age": 10,
+      "budget": 0,
+      "failures": 2,
+      "simulate": false,
+      "notify": false
+    }
+  },
+  {
+    "kind": "ledger",
+    "name": "业务巡检 · 现货终态对账",
+    "config": {
+      "target": "demo",
+      "age": 300,
+      "budget": 0,
+      "failures": 2,
+      "simulate": false,
+      "notify": false
+    }
+  },
+  {
+    "kind": "host",
+    "name": "资源巡检 · 执行机",
+    "config": {
+      "target": "local",
+      "cpu": 90,
+      "ram": 90,
+      "disk": 90,
+      "budget": 0,
+      "failures": 2,
+      "simulate": false,
+      "notify": false
+    }
   }
 ]

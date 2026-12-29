@@ -1,4 +1,5 @@
 <script setup>
+import { watches, monitorTypes } from './watch.js'
 import { computed } from 'vue'
 const props = defineProps({ kind: String, code: String })
 const emit = defineEmits(['update:code'])
@@ -46,6 +47,16 @@ const alerts = [
   ['notify', '启用 Lark 异常及恢复通知（会真实发送）', 'bool'],
 ]
 const specs = {
+  ...Object.fromEntries(
+    Object.entries(watches).map(([k, v]) => [
+      k,
+      [
+        ...(k === 'host' ? [] : [['target', '目标', ['demo', 'configured']]]),
+        ...v.fields.map(([key, title]) => [key, title, 'number']),
+        ...alerts.filter(([id]) => k !== 'host' || id !== 'simulate'),
+      ],
+    ]),
+  ),
   httpcheck: [
     ['target', '目标', ['demo', 'configured']],
     ['route', '演示接口 · 外部环境忽略', ['health', 'order', 'balance']],
@@ -156,7 +167,7 @@ const records = computed(() =>
         />
       </label>
     </template>
-    <p v-if="kind === 'inspect' || kind === 'httpcheck'" class="hint">
+    <p v-if="Object.hasOwn(monitorTypes, kind)" class="hint">
       达到门槛时通知一次，持续失败不重复提醒，恢复后再通知一次。发送失败会在下一轮相同状态下重试。修改目标或断言会重置计数。
     </p>
     <section v-if="kind === 'inspect'">

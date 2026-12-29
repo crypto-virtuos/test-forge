@@ -69,7 +69,7 @@ func (s Store) work() error {
 	if e != nil {
 		return e
 	}
-	if kind == "inspect" || kind == "httpcheck" {
+	if isMonitor(kind) {
 		config, e = s.monitorInput(id, task, origin, kind, config)
 		if e != nil {
 			return e
@@ -261,7 +261,7 @@ func main() {
 		}
 		if n == 0 {
 			for _, t := range templates {
-				if t.Kind == "app" || t.Kind == "load" || t.Kind == "httpcheck" {
+				if t.Kind == "app" || t.Kind == "load" || (isMonitor(t.Kind) && t.Kind != "inspect") {
 					continue
 				}
 				id, e := s.save(t)

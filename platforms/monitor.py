@@ -110,17 +110,22 @@ def incident(failed, previous, limit, send):
 
 def monitor(kind, cfg):
     from platforms.probes import page_check
+    from platforms.watch import ENDPOINTS, PROBES, check
     threshold = integer(cfg, "failures", 1, 1, 20)
     budget = integer(cfg, "budget", 0, 0, 60000)
     context = cfg.get("_monitor", {})
     rule = {k: v for k, v in cfg.items() if k not in ("simulate", "screenshot", "_monitor")}
     endpoint = "TF_INSPECT_URL" if kind == "httpcheck" else "TF_PAGE_URL"
+    endpoint = ENDPOINTS.get(kind, endpoint)
     identity = [kind, rule, os.getenv(endpoint) if cfg.get("target") == "configured" else None]
     signature = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     previous = context.get("previous") or {}
     if previous.get("signature") != signature:
         previous = {}
-    row = inspect_api(cfg) if kind == "httpcheck" else page_check(cfg)
+    if kind in PROBES:
+        row = check(kind, cfg)
+    else:
+        row = inspect_api(cfg) if kind == "httpcheck" else page_check(cfg)
     errors, detail = row["errors"], row["detail"]
     if budget and detail["elapsed"] > budget:
         errors.append(f"巡检耗时超过 {budget} ms")

@@ -2,11 +2,11 @@
 
 TestForge 将用例配置、定时调度、失败定位与快照复跑放在同一工作台。面向单机演示和本地测试，默认使用模拟数据，无需交易账号。
 
-[平台配置与部署](docs/platform.md) · [模板](dashboard/templates.json) · [部署配置](compose.yaml) · [CI 验收](https://github.com/crypto-virtuos/test-forge/actions/workflows/platform.yml)
+[**全功能手册**](docs/features.md) · [平台配置与部署](docs/platform.md) · [模板](dashboard/templates.json) · [部署配置](compose.yaml) · [CI 验收](https://github.com/crypto-virtuos/test-forge/actions/workflows/platform.yml)
 
 ## 第一次使用
 
-[**从安装到出第一份报告，跟着图文教程操作**](docs/tutorial.md) · [八类任务逐项练习](docs/labs.md) · [外部服务接入](docs/connections.md)
+[**从安装到出第一份报告，跟着图文教程操作**](docs/tutorial.md) · [八类基础任务练习](docs/labs.md) · [外部服务接入](docs/connections.md)
 
 | 你的目标 | 推荐入口 | 完成标志 |
 | --- | --- | --- |
@@ -37,16 +37,23 @@ python3.12 -m venv .venv
 
 打开 [本地控制台](http://127.0.0.1:8716/)。首次执行含一条**故意重复成交**的失败样例。可从错误记录展开快照，复制任务，把第二笔成交 ID 从 T1 改为 T2，再执行对照。
 
-| 功能 | 入口与技术 |
-| --- | --- |
-| 管理台 | [Vue 3](dashboard/web/src/) · [Go / Gin](dashboard/main.go) · [MySQL 或 SQLite](dashboard/store.go) |
-| 自动巡检 | [Playwright 页面检查、Lark 告警与本地预览](platforms/probes.py) |
-| 用例生成评审 | [规则、手工用例、可选模型生成和一轮修订](platforms/review.py) |
-| App 自动化 | [Appium Android / iOS 元素冒烟](platforms/special.py)，需要测试设备 |
-| 视觉回归 | [本地 PNG 设计稿 MCP](platforms/design_mcp.py) · Playwright · OpenCV |
-| 交易专项 | WebSocket 连续性、接口回归和现货对账 |
-| 性能 | [性能实验室](docs/performance.md) · SSH 节点池、机器预检、恒定 / 阶梯 / 突增压测、资源曲线与基线对比 · [Grafana 面板](deploy/grafana/panels/quality.json) |
-| 部署 | [Docker Compose](compose.yaml) · [Kubernetes 单副本清单](deploy/kubernetes.yaml) |
+## 全功能导航
+
+[**七个工作区、14 个任务模板和 12 个本地工具逐项说明**](docs/features.md)
+
+| 工作区 | 主要功能 | 操作指南 |
+| --- | --- | --- |
+| 质量概览 | 演示任务、运行结果与失败排查 | [快速上手](docs/tutorial.md) |
+| 测试任务 | 接口回归、现货对账、重复成交演练、AI 用例生成与评审、Appium 双端冒烟、MCP 视觉回归、WebSocket 序号校验 | [任务练习](docs/labs.md) |
+| 定时计划 | 周期调度、下次执行时间、关闭周期和重复入队保护 | [平台手册](docs/platform.md) |
+| 执行记录 | 筛选、断言详情、失败证据、导出 JSON 与快照复跑 | [报告解读](docs/tutorial.md) |
+| 巡检中心 | 页面、接口、EVM 节点、盘口质量、现货终态账务和执行机资源。支持连续失败告警、重复抑制与 Lark 恢复通知 | [页面与接口](docs/monitor.md) · [四项专项演练](docs/watch.md) |
+| 性能实验室 | k6 恒定、阶梯和突增负载，SSH 节点池、硬件预检、资源曲线、基线对比与 Grafana | [机器与负载配置](docs/performance.md) |
+| 测试工具箱 | JSON 差异、契约对照、脱敏、报告对比、边界与组合用例、序号、分位数、代币、Gas、充值确认与去重 | [12 个工具示例](docs/toolbox.md) |
+
+![六类巡检与历史记录](docs/monitor.png)
+
+[Vue 3](dashboard/web/src/) · [Go / Gin](dashboard/main.go) · [Python 执行器](platforms/worker.py) · [MySQL / SQLite](dashboard/store.go) · [Docker Compose](compose.yaml) · [Kubernetes 单副本](deploy/kubernetes.yaml)
 
 k6 需单独安装。仅供可信环境使用，未提供公网登录或权限管理。外部服务与真机配置详见 [平台手册](docs/platform.md)。
 
