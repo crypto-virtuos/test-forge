@@ -56,7 +56,7 @@ def preflight(cfg, host):
     return errors
 
 
-def timeline(path, samples):
+def timeline(path, samples, durations=None):
     # 按第一个已完成请求对齐每秒时间桶，末桶可能不足一秒。
     start = None
     with path.open(encoding="utf8") as stream:
@@ -70,6 +70,8 @@ def timeline(path, samples):
             if start is None:
                 start = ts
             i = max(0, min(len(samples)-1, int(ts-start)))
+            if durations is not None:
+                durations.append(data["value"])
             samples[i].setdefault("latencies", []).append(data["value"])
     for s in samples:
         latencies = sorted(s.pop("latencies", []))
@@ -78,7 +80,7 @@ def timeline(path, samples):
     return samples
 
 
-def measure(k6, route, stages):
+def measure(k6, route, stages, collect=False):
     from platforms.machine import Sampler
     with mock_server() as url, tempfile.TemporaryDirectory() as tmp:
         summary, points = Path(tmp) / "report.json", Path(tmp) / "points.json"
@@ -105,7 +107,7 @@ def measure(k6, route, stages):
         if proc.returncode or not summary.exists() or not points.exists() or not samples:
             raise ValueError("k6 执行失败，请检查版本与运行路径")
         stats = json.loads(summary.read_text())
-        stats["series"] = timeline(points, samples)
+        stats["series"] = timeline(points, samples, stats.setdefault("durations", []) if collect else None)
         if sum(s["count"] for s in samples) != stats["requests"]:
             raise ValueError("分秒样本与 k6 汇总不一致")
         stats["cpu_peak"] = max(s["cpu"] for s in samples)
@@ -113,7 +115,30 @@ def measure(k6, route, stages):
         return stats
 
 
-def load(cfg):
+def insights(stats):
+    notes = []
+    for key, label, limit in (("cpu", "CPU", 85), ("memory", "内存", 90)):
+        longest = streak = 0
+        for sample in stats["series"]:
+            streak = streak + 1 if sample[key] >= limit else 0
+            longest = max(longest, streak)
+        if longest >= 3:
+            notes.append(f"{label} 占用连续 {longest} 个采样点达到 {limit}% 以上。"
+                         "请核对后台进程和容器配额，再用同一负载复测。")
+    if stats["requests"] >= 100 and stats["p99_ms"] >= max(10, 5 * stats["p50_ms"]):
+        notes.append(f"P99 {stats['p99_ms']:.2f} ms，P50 {stats['p50_ms']:.2f} ms。"
+                     "尾延迟差距较大，建议对照逐秒请求耗时、磁盘和 CPU 曲线。")
+    if stats["failed"]:
+        notes.append("有失败请求，先检查响应状态与超时，再评估吞吐量。")
+    if stats["requests"] < 100:
+        notes.append("本轮少于 100 次请求，P99 易受个别慢请求影响，建议延长测试。")
+    return notes
+
+
+def load(cfg, collect=False):
+    if cfg.get("fleet") is True:
+        from platforms.fleet import distribute
+        return distribute(cfg)
     from platforms.machine import machine
     stages = plan(cfg)
     limit = number(cfg, "p95_ms", 200, 0.001, 10000)
@@ -128,8 +153,9 @@ def load(cfg):
     k6 = os.getenv("TF_K6") or shutil.which("k6")
     if not k6:
         raise ValueError("未安装 k6，请配置 TF_K6")
-    stats = measure(k6, route, stages)
+    stats = measure(k6, route, stages, collect)
     stats.update(meta)
+    stats["insights"] = insights(stats)
     if stats["requests"] == 0:
         errors.append("未采集到请求")
     if stats["p95_ms"] > limit:

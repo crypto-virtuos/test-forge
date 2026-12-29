@@ -45,6 +45,7 @@ const specs = {
     ['max_ratio', '最大差异比例（0–1）', 'number'],
   ],
   load: [
+    ['fleet', '节点池并行执行（总并发均分，默认本机双进程）', 'bool'],
     ['mode', '负载模式', ['steady', 'step', 'spike']],
     ['route', '本机只读接口', ['order', 'balance', 'health']],
     ['vus', '峰值并发（1–20 VU）', 'number'],

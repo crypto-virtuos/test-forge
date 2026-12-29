@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RefreshCw, Play } from 'lucide-vue-next'
 import Machine from './Machine.vue'
 import LoadResult from './LoadResult.vue'
@@ -23,7 +23,25 @@ async function detect() {
     error.value = e.message
   }
 }
-onMounted(detect)
+const nodes = ref([])
+const stamp = ref('')
+let timer
+async function ping() {
+  try {
+    const data = await props.api('machine?fleet=1')
+    nodes.value = Array.isArray(data) ? data : []
+    stamp.value = new Date().toLocaleTimeString('zh-CN')
+  } catch {
+    nodes.value = []
+    stamp.value = '探测失败'
+  }
+}
+onMounted(() => {
+  detect()
+  ping()
+  timer = setInterval(ping, 15000)
+})
+onBeforeUnmount(() => clearInterval(timer))
 watch(
   () => records.value[0]?.id,
   (id) => {
@@ -49,7 +67,18 @@ watch(
       if (stale) return
       current.value = a
       compare.value = other?.result?.[0]?.detail
-      if (b && !compare.value?.series) fault.value = '基准没有有效采样，请选择其他记录。'
+      if (b && Boolean(a.result?.[0]?.detail?.nodes) !== Boolean(compare.value?.nodes)) {
+        fault.value = '请使用相同执行方式的报告作为基准。'
+        compare.value = null
+        return
+      }
+      if (b && compare.value?.nodes && !compare.value.requests) {
+        fault.value = '基准没有完整的节点采样。'
+        compare.value = null
+        return
+      }
+      if (b && !compare.value?.series && !compare.value?.nodes?.length)
+        fault.value = '基准没有有效采样，请选择其他记录。'
     } catch (e) {
       if (!stale) fault.value = e.message
     }
@@ -73,6 +102,29 @@ function title(r) {
       <p v-if="error" class="error">{{ error }}</p>
       <Machine v-if="host" :host="host" />
       <p v-else-if="!error">读取 CPU、内存、磁盘和网络配置…</p>
+    </section>
+    <section class="card">
+      <div class="row">
+        <h2>并行节点池 · {{ nodes.filter((n) => n.online).length }} / {{ nodes.length }} 在线</h2>
+        <button class="link" @click="ping"><RefreshCw />检查连接</button>
+      </div>
+      <p>
+        {{ stamp || '探测中' }} · 每 15 秒检查一次。{{
+          nodes[0]?.local ? '演示模式，两个进程共享本机资源。' : 'SSH 节点使用各自的本地 Mock。'
+        }}
+      </p>
+      <p v-if="stamp && !nodes.length" class="error">
+        节点不可用，请检查 TF_LOAD_HOSTS 和执行器环境。
+      </p>
+      <details v-for="node in nodes" :key="node.name" class="peer">
+        <summary>
+          {{ node.name }} · {{ node.online ? '在线' : '离线' }} · 探测 {{ node.elapsed }} ms
+          <span v-if="node.host">
+            · {{ node.host.cores }} 核 · {{ node.host.memory_limit || node.host.ram }} GiB</span
+          >
+        </summary>
+        <Machine v-if="node.host" :host="node.host" />
+      </details>
     </section>
     <section class="card">
       <h2>负载计划</h2>
@@ -120,9 +172,9 @@ function title(r) {
           <b>{{ report.name }}</b>
           <p v-for="e in report.errors" :key="e" class="error">{{ e }}</p>
           <LoadResult
-            v-if="report.detail?.machine"
+            v-if="report.detail?.machine || report.detail?.nodes"
             :stats="report.detail"
-            :baseline="compare?.series ? compare : null"
+            :baseline="compare?.series || compare?.nodes ? compare : null"
           />
           <p v-else-if="report.detail">历史版本没有机器快照，点击详情查看原报告。</p>
         </div>
@@ -131,6 +183,13 @@ function title(r) {
   </div>
 </template>
 <style scoped>
+.peer {
+  padding: 12px 0;
+  border-top: 1px solid #e3eaf1;
+  cursor: pointer;
+  color: #236767;
+  overflow-wrap: anywhere;
+}
 .bench {
   display: grid;
   gap: 18px;

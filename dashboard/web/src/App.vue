@@ -598,7 +598,7 @@ onUnmounted(() => {
                 <p>预期　{{ c.expected }}</p>
               </div>
             </template>
-            <LoadResult v-else-if="r.detail?.machine" :stats="r.detail" />
+            <LoadResult v-else-if="r.detail?.machine || r.detail?.nodes" :stats="r.detail" />
             <div class="hint" v-else-if="r.detail?.requests">
               请求 {{ r.detail.requests }} 次　失败率 {{ (r.detail.failed * 100).toFixed(1) }}%　P95
               {{ r.detail.p95_ms.toFixed(2) }} ms

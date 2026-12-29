@@ -98,4 +98,12 @@ class Sampler:
 
 
 if __name__ == "__main__":
-    print(json.dumps(machine()))
+    import sys
+    if "--fleet" in sys.argv:
+        from platforms.fleet import heartbeat, registry
+        try:
+            print(json.dumps(heartbeat(registry())))
+        except ValueError:
+            print(json.dumps([]))
+    else:
+        print(json.dumps(machine()))

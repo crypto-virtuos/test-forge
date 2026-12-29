@@ -30,6 +30,15 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(len(errors), 3)
         self.assertEqual(preflight(dict(min_cores=1, min_ram=2, min_free=20), host), [])
 
+    def test_insights(self):
+        from platforms.performance import insights
+        stats = dict(series=[dict(cpu=92, memory=30)] * 3, requests=100, failed=0,
+                     p50_ms=2, p99_ms=15)
+        self.assertEqual(len(insights(stats)), 2)
+        stats["series"][1] = dict(cpu=20, memory=30)
+        stats["p99_ms"] = 4
+        self.assertEqual(insights(stats), [])
+
     def test_buckets(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "points.json"

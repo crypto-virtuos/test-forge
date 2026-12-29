@@ -124,7 +124,11 @@ func route(s Store, driver string, templates []Task) *gin.Engine {
 	r.GET("/api/machine", func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 6*time.Second)
 		defer cancel()
-		b, err := exec.CommandContext(ctx, python(), "-m", "platforms.machine").Output()
+		args := []string{"-m", "platforms.machine"}
+		if c.Query("fleet") == "1" {
+			args = append(args, "--fleet")
+		}
+		b, err := exec.CommandContext(ctx, python(), args...).Output()
 		if err != nil || !json.Valid(b) {
 			c.JSON(503, gin.H{"error": "未能采集执行节点，请检查 psutil 和 TF_PYTHON"})
 			return

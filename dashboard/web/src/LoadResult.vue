@@ -56,7 +56,38 @@ const signature = (data) =>
   ])
 </script>
 <template>
-  <div class="summary">
+  <div v-if="stats.nodes" class="summary">
+    <p>
+      {{ stats.nodes[0]?.local ? '同机多进程' : 'SSH 节点池' }} · 独立 Mock · 各节点 RPS
+      相加，分位数按全部请求最近秩计算。
+    </p>
+    <p class="hint" v-if="baseline">请核对节点、负载和机器快照，跨环境差值仅供参考。</p>
+    <div v-if="stats.requests" class="readings">
+      <div v-for="[key, label] in fields.slice(0, 8)" :key="key">
+        <span>{{ label }}</span
+        ><strong>{{ format(value(key, stats)) }}</strong>
+        <small v-if="baseline?.nodes && baseline.requests"
+          >基准 {{ format(value(key, baseline)) }} · 差 {{ delta(key) }}</small
+        >
+      </div>
+    </div>
+    <details v-for="node in stats.nodes" :key="node.name" class="peer">
+      <summary>
+        {{ node.name }} · {{ node.vus }} VU · {{ node.online ? '预检在线' : '离线' }}
+        <span v-if="node.stats?.series">
+          · {{ node.stats.requests }} 次 · {{ format(node.stats.rps) }} RPS · P95
+          {{ format(node.stats.p95_ms) }} ms</span
+        >
+      </summary>
+      <LoadResult
+        v-if="node.stats?.series"
+        :stats="node.stats"
+        :baseline="baseline?.nodes?.find((n) => n.name === node.name && n.stats?.series)?.stats"
+      />
+      <Machine v-else-if="node.host" :host="node.host" />
+    </details>
+  </div>
+  <div v-else class="summary">
     <p>
       {{ names[stats.mode] }} · GET {{ stats.route }} · 目标并发
       {{ stats.stages.map((s) => s.vus + ' VU / ' + s.seconds + 's').join(' → ') }}
@@ -73,6 +104,10 @@ const signature = (data) =>
             >基准 {{ format(value(key, baseline)) }} · 差 {{ delta(key) }}</small
           >
         </div>
+      </div>
+      <div v-if="stats.insights?.length" class="hint">
+        <b>排查建议 · 基于采样规则</b>
+        <p v-for="note in stats.insights" :key="note">{{ note }}</p>
       </div>
       <div class="plots">
         <section v-for="chart in charts" :key="chart.key">
@@ -142,6 +177,16 @@ const signature = (data) =>
   </div>
 </template>
 <style scoped>
+.peer {
+  padding: 14px 0;
+  border-bottom: 1px solid #e3eaf1;
+  overflow-wrap: anywhere;
+}
+.peer summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #187a72;
+}
 .readings,
 .plots {
   display: grid;

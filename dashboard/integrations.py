@@ -106,6 +106,16 @@ class Integrations(unittest.TestCase):
             with patch.dict(os.environ, TF_DESIGN_PNG=str(baseline), TF_PAGE_URL=target.as_uri()):
                 self.assertFalse(run("visual", baseline="mcp")["errors"])
 
+    @patch.dict(os.environ, TF_LOAD_HOSTS="")
+    def test_parallel(self):
+        result = run("load", fleet=True, vus=5, seconds=2, p95_ms=5000)
+        self.assertFalse(result["errors"])
+        detail = result["detail"]
+        nodes = detail["nodes"]
+        self.assertEqual([n["vus"] for n in nodes], [3, 2])
+        self.assertEqual(detail["requests"], sum(n["stats"]["requests"] for n in nodes))
+        self.assertNotIn("durations", json.dumps(detail))
+
     def test_load(self):
         result = run("load", seconds=2, p95_ms=1000)
         self.assertFalse(result["errors"])
