@@ -1,0 +1,15 @@
+{
+  "api": [
+    {"name":"服务可用性","path":"/health","status":200,"expect":{"status":"ok"}},
+    {"name":"部分成交后撤单","path":"/orders/O-101","status":200,"expect":{"status":"CANCELED","filled":"3","canceled":"1"}},
+    {"name":"撤单释放冻结资金","path":"/balances/USDT","status":200,"expect":{"available":"149500","frozen":"0"}},
+    {"name":"未知订单返回 404","path":"/orders/missing","status":404,"expect":{"error":"NOT_FOUND"}}
+  ],
+  "spot": [
+    {
+      "name":"跨档成交与撤单对账", "qty":"4", "limit":"50200", "start_quote":"300000", "fee_rate":"0.001",
+      "fills":[{"id":"T1","price":"50100","qty":"1"},{"id":"T2","price":"50200","qty":"2"}],
+      "actual":{"filled":"3","canceled":"1","fee_base":"0.003","received_base":"2.997","available_quote":"149500","frozen_quote":"0"}
+    }
+  ]
+}

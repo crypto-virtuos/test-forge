@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TestForge · 测试报告</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;padding:4vw;background:#101519;color:#edf2f3;font:16px/1.55 system-ui,sans-serif}
+header,section,nav,li{display:flex;align-items:center;gap:20px}header,section{justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid #394147;padding-bottom:20px;font-size:24px;font-weight:750}
+code,time,b,footer{font:13px monospace;color:#acbcc6}header span,em,.PASS b{color:#85e5bf}em{font-style:normal}
+section{padding:40px 0}strong{display:block;font-size:clamp(42px,7vw,74px);line-height:1.2;letter-spacing:-2px}
+nav{gap:8px;flex-wrap:wrap}button{background:none;color:#b8c9d3;border:1px solid #46565e;border-radius:6px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:#c7f7df;color:#10251b}ul{padding:0}li{padding:20px 8px;border-bottom:1px solid #303c43}
+li code{width:48px}li div{flex:1;overflow-wrap:anywhere}small{display:block;margin-top:3px}.FAIL b,small{color:#ff9a83}
+[hidden]{display:none}footer{margin-top:32px}
+@media(max-width:560px){li{gap:8px;display:grid;grid-template-columns:auto 1fr auto}li div{grid-column:1/-1;grid-row:2}time{text-align:right}section{padding:28px 0}header{gap:6px}}
+</style>
+<header><div><span>◈</span> TestForge</div><code>$mode / $date</code></header>
+<main><section><div>用例通过率<strong>$percent%</strong></div>
+<div><em>$passed 通过</em>　$failed 失败　共 $count 项</div></section>
+<nav aria-label="筛选报告"><button aria-pressed="true" data-view="">全部</button>
+<button aria-pressed="false" data-view="FAIL">仅失败</button><button aria-pressed="false" data-view="API">接口</button>
+<button aria-pressed="false" data-view="SPOT">现货对账</button></nav>
+<ul>$rows</ul><p hidden>没有符合条件的用例</p></main>
+<footer>TESTFORGE / 单次执行报告 · 耗时包含客户端处理时间</footer>
+<script>
+const buttons=document.querySelectorAll('button')
+for(const btn of buttons) btn.onclick=()=>{
+  const filter=btn.dataset.view
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b===btn))
+  for(const row of document.querySelectorAll('li'))
+    row.hidden=!!filter && filter!==row.className && filter!==row.querySelector('code').textContent
+  document.querySelector('p').hidden=!!document.querySelector('li:not([hidden])')
+}
+</script></html>
