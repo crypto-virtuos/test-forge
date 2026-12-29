@@ -1,10 +1,12 @@
 <script setup>
+import Monitor from './Monitor.vue'
 import Toolbox from './Toolbox.vue'
 import Bench from './Bench.vue'
 import LoadResult from './LoadResult.vue'
 import ConfigFields from './ConfigFields.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
+  Activity,
   Wrench,
   Gauge,
   LayoutDashboard,
@@ -37,11 +39,13 @@ const nav = [
   ['执行记录', History],
   ['性能实验室', Gauge],
   ['测试工具箱', Wrench],
+  ['巡检中心', Activity],
 ]
 const kinds = {
   api: '接口回归',
   spot: '资金对账',
   inspect: '页面巡检',
+  httpcheck: '接口巡检',
   review: '用例评审',
   visual: '视觉回归',
   app: 'App 双端',
@@ -49,6 +53,8 @@ const kinds = {
   load: '性能压测',
 }
 const tips = {
+  httpcheck:
+    '演示使用本机 Mock。已配置环境仅读取服务端 TF_INSPECT_URL。断言示例 {"data.status":"ok"}。',
   api: '本地 Mock · 检查 GET 状态码和 JSON 字段',
   spot: '离线快照 · 复算限价买单、成交与解冻',
   inspect: 'demo 为内置页面，configured 使用服务端 TF_PAGE_URL。notify=true 需要 Lark 配置。',
@@ -59,6 +65,11 @@ const tips = {
   load: '本机只读 Mock · 阶梯和突增至少 2 VU、6 秒。资源要求填 0 表示不限制。',
 }
 const lessons = {
+  httpcheck: [
+    '默认健康检查预期 HTTP 200，字段 status 为 ok。',
+    '开启本地故障演练，连续执行两次查看告警预览，第三次验证静默。',
+    '关闭故障演练再执行一次，查看恢复预览。演练时请保持 Lark 关闭。',
+  ],
   api: [
     '保留四条默认检查，点击「保存并执行」。',
     '未知订单返回 404 也应通过，因为用例预期就是 404。',
@@ -213,6 +224,11 @@ async function refresh() {
     pending = false
   }
 }
+function createMonitor(kind) {
+  const item = db.value.templates.find((t) => t.kind === kind)
+  if (!item) return toast('请更新并重启服务')
+  edit({ ...item, id: 0, every: 0 })
+}
 function newTask() {
   if (page.value !== 4) return edit()
   const item = db.value.templates.find((t) => t.kind === 'load')
@@ -248,6 +264,42 @@ async function save(start) {
       (!Array.isArray(config[t.kind]) || !config[t.kind].length)
     )
       throw Error('至少需要一条用例')
+    if (['inspect', 'httpcheck'].includes(t.kind)) {
+      const { failures = 1, budget = 0 } = config
+      if (
+        !Number.isInteger(failures) ||
+        failures < 1 ||
+        failures > 20 ||
+        !Number.isInteger(budget) ||
+        budget < 0 ||
+        budget > 60000
+      )
+        throw Error('告警门槛为 1–20 次，耗时上限为 0–60000 ms，均需整数')
+      if (t.kind === 'inspect') {
+        if (
+          !Array.isArray(config.checkpoints ?? []) ||
+          (config.checkpoints?.length ?? 0) > 4 ||
+          [config, ...(config.checkpoints ?? [])].some(
+            (p) => !p?.selector?.trim() || typeof p.expected !== 'string',
+          )
+        )
+          throw Error('请填写检查点选择器，文案可留空')
+      } else {
+        if (!Number.isInteger(config.status) || config.status < 100 || config.status > 599)
+          throw Error('HTTP 状态码应为 100–599')
+        const rules = JSON.parse(config.rules)
+        if (
+          !rules ||
+          typeof rules !== 'object' ||
+          Array.isArray(rules) ||
+          Object.keys(rules).length > 20 ||
+          Object.entries(rules).some(
+            ([k, v]) => !k || k.length > 80 || (v !== null && typeof v === 'object'),
+          )
+        )
+          throw Error('断言需为 JSON 对象，最多 20 个字段，值为简单类型')
+      }
+    }
     if (t.kind === 'load') {
       if (
         !Number.isInteger(config.vus) ||
@@ -263,7 +315,7 @@ async function save(start) {
     }
     const result = await api('tasks', 'POST', { ...t, config })
     editing.value = null
-    go(1)
+    if (page.value !== 6) go(1)
     if (start) await launch(result.id)
     else toast('任务已保存')
     await refresh()
@@ -388,16 +440,12 @@ onUnmounted(() => {
                   '最近 100 条 · 点击记录查看断言和执行快照',
                   '本地只读压测 · 执行机与 Mock 服务共享资源',
                   '12 个工具 · 输入不上传，支持导入及导出 JSON',
+                  '页面与接口 · 定时执行、异常跟踪和恢复通知',
                 ][page]
               }}
             </p>
           </div>
-          <button
-            v-if="page !== 5"
-            class="primary"
-            :disabled="!db.templates.length"
-            @click="newTask"
-          >
+          <button v-if="page < 5" class="primary" :disabled="!db.templates.length" @click="newTask">
             <Plus />{{ page === 4 ? '新建压测' : '新建任务' }}
           </button>
         </div>
@@ -475,6 +523,15 @@ onUnmounted(() => {
           :api="api"
           @edit="edit"
           @open="openRun"
+          @launch="launch"
+        />
+        <Monitor
+          v-else-if="page === 6"
+          :tasks="tasks"
+          :runs="runs"
+          @create="createMonitor"
+          @open="openRun"
+          @edit="edit"
           @launch="launch"
         />
         <Toolbox v-else-if="page === 5" :runs="runs" :api="api" />
@@ -656,6 +713,19 @@ onUnmounted(() => {
                 <p>预期　{{ c.expected }}</p>
               </div>
             </template>
+            <div v-else-if="r.detail?.notice" class="hint">
+              <b>{{ r.detail.notice }}</b>
+              <p v-if="r.monitor">
+                连续失败 {{ r.monitor.streak }} 次 · 门槛 {{ r.detail.threshold ?? 1 }} 次 ·
+                {{ r.monitor.opened ? '告警中' : '无活动告警' }}
+              </p>
+              <p>
+                {{ r.detail.viewport || 'HTTP ' + (r.detail.status ?? '无响应') }} ·
+                {{ r.detail.checks }} 项检查 · {{ r.detail.elapsed }} ms ·
+                {{ r.detail.budget ? '耗时上限 ' + r.detail.budget + ' ms' : '无耗时门槛' }}
+              </p>
+              <p v-if="r.detail.evidence">{{ r.detail.evidence }}</p>
+            </div>
             <LoadResult v-else-if="r.detail?.machine || r.detail?.nodes" :stats="r.detail" />
             <div class="hint" v-else-if="r.detail?.requests">
               请求 {{ r.detail.requests }} 次　失败率 {{ (r.detail.failed * 100).toFixed(1) }}%　P95
@@ -664,7 +734,11 @@ onUnmounted(() => {
             <pre v-else-if="r.detail">{{
               typeof r.detail === 'string' ? r.detail : JSON.stringify(r.detail, null, 2)
             }}</pre>
-            <img v-if="r.image" :src="'data:image/jpeg;base64,' + r.image" alt="视觉差异图" />
+            <img
+              v-if="r.image"
+              :src="'data:image/jpeg;base64,' + r.image"
+              :alt="r.detail?.notice ? '失败现场截图' : '视觉差异图'"
+            />
           </div>
           <details>
             <summary>查看执行时的配置快照</summary>

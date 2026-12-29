@@ -7,7 +7,7 @@ import sys
 from contextlib import contextmanager
 from pathlib import Path
 
-from platforms.review import post
+from time import perf_counter
 
 HTML = """<style>body{background:#101929;color:white;padding:50px;font:24px sans-serif}
 button{border:0;color:#102022;background:#60e2bc;padding:16px 90px;font-size:20px}</style>
@@ -40,41 +40,71 @@ def navigate(page, target):
 
 
 def inspect_page(cfg):
+    from platforms.monitor import monitor
+    return monitor("inspect", cfg)
+
+
+def page_check(cfg):
     errors = []
+    width, height = {"desktop": (960, 540), "mobile": (390, 844)}[cfg.get("viewport", "desktop")]
+    extra = cfg.get("checkpoints", [])
+    if not isinstance(extra, list) or len(extra) > 4:
+        raise ValueError("最多添加 4 个额外检查点")
+    checks = [cfg] + extra
+    for check in checks:
+        if not isinstance(check, dict) or not isinstance(check.get("selector"), str) or not check["selector"].strip() or not isinstance(check.get("expected"), str):
+            raise ValueError("每个检查点需填写 selector 和 expected，空文案只校验可见性与布局")
+    detail = {"viewport": f"{width} × {height}", "checks": len(checks)}
+    row = {"name": "页面、请求与布局巡检", "detail": detail}
     with browser_page() as page:
-        page.on("pageerror", lambda _: errors.append("页面脚本异常"))
-        page.on("response", lambda r: errors.append(f"{r.request.resource_type} 返回 HTTP {r.status}")
+        page.set_viewport_size({"width": width, "height": height})
+        def record(message):
+            if len(errors) < 30 and message not in errors:
+                errors.append(message)
+        page.on("pageerror", lambda _: record("页面脚本异常"))
+        page.on("response", lambda r: record(f"{r.request.resource_type} 返回 HTTP {r.status}")
                 if r.status >= 400 else None)
-        page.on("requestfailed", lambda r: errors.append(r.resource_type + " 请求失败"))
+        page.on("requestfailed", lambda r: record(r.resource_type + " 请求失败"))
+        start = perf_counter()
         try:
             navigate(page, cfg["target"])
-            node = page.locator(cfg["selector"]).first
-            node.wait_for(state="visible")
-            if cfg["expected"] not in node.inner_text():
-                errors.append("关键区域文案不符")
-            if node.evaluate("e=>e.getBoundingClientRect().right>innerWidth || e.scrollWidth>e.clientWidth"):
-                errors.append("关键区域水平溢出")
         except ValueError:
             raise
         except Exception:
-            errors.append("页面加载失败或关键元素不可见")
-    errors = list(dict.fromkeys(errors))
-    detail = "无告警"
-    if errors:
-        detail = "告警预览 · " + " / ".join(errors)
-        if cfg.get("notify") is True:
-            hook = os.getenv("TF_LARK_WEBHOOK")
-            if not hook:
-                errors.append("未配置 TF_LARK_WEBHOOK")
-            else:
+            record("页面加载失败")
+        else:
+            for i, check in enumerate(checks, 1):
                 try:
-                    result = post(hook, {"msg_type": "text", "content": {"text": "TestForge 巡检异常 " + detail}})
-                    if result.get("code", result.get("StatusCode")) != 0:
-                        raise RuntimeError()
-                    detail = "已发送 Lark 通知"
+                    node = page.locator(check["selector"]).first
+                    node.wait_for(state="visible")
+                    node.scroll_into_view_if_needed()
+                    if check["expected"] not in node.inner_text():
+                        record(f"检查点 {i} · 关键区域文案不符")
+                    overflow, covered = node.evaluate("""e => {
+                        const r=e.getBoundingClientRect()
+                        const x=(Math.max(0,r.left)+Math.min(innerWidth,r.right))/2
+                        const y=(Math.max(0,r.top)+Math.min(innerHeight,r.bottom))/2
+                        const top=document.elementFromPoint(x,y)
+                        return [r.left<0 || r.right>innerWidth || e.scrollWidth>e.clientWidth,
+                                !!top && !e.contains(top)]
+                    }""")
+                    if overflow:
+                        record(f"检查点 {i} · 关键区域水平溢出")
+                    if covered:
+                        record(f"检查点 {i} · 中心点疑似遮挡")
                 except Exception:
-                    errors.append("Lark 发送失败")
-    return [{"name": "页面、请求与布局巡检", "errors": errors, "detail": detail}]
+                    record(f"检查点 {i} · 选择器无效或元素不可见")
+        detail["elapsed"] = round((perf_counter() - start) * 1000, 2)
+        slow = cfg.get("budget", 0) and detail["elapsed"] > cfg["budget"]
+        demo = cfg["target"] == "demo" and cfg.get("simulate") is True
+        if cfg.get("screenshot") is True and (errors or slow or demo):
+            try:
+                image = page.screenshot(type="jpeg", quality=65, timeout=3000)
+                row["image"] = base64.b64encode(image).decode()
+            except Exception:
+                detail["evidence"] = "未能获取截图"
+    row["errors"] = errors
+    return row
 
 
 async def reference():

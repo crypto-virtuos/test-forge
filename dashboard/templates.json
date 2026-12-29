@@ -56,7 +56,31 @@
   {
     "name": "交易页 · 可用性巡检",
     "kind": "inspect",
-    "config": { "target": "demo", "selector": "#order", "expected": "BTC/USDT", "notify": false }
+    "config": {
+      "target": "demo",
+      "selector": "#order",
+      "expected": "BTC/USDT",
+      "viewport": "desktop",
+      "screenshot": false,
+      "budget": 0,
+      "failures": 1,
+      "simulate": false,
+      "notify": false
+    }
+  },
+  {
+    "name": "接口巡检 · 状态与业务断言",
+    "kind": "httpcheck",
+    "config": {
+      "target": "demo",
+      "route": "health",
+      "status": 200,
+      "rules": "{\"status\":\"ok\"}",
+      "budget": 1000,
+      "failures": 2,
+      "simulate": false,
+      "notify": false
+    }
   },
   {
     "name": "交易需求 · 用例生成与评审",

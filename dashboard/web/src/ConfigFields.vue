@@ -10,8 +10,26 @@ const cfg = computed(() => {
     return null
   }
 })
+const examples = {
+  health: '{"status":"ok"}',
+  order: '{"status":"CANCELED","filled":"3"}',
+  balance: '{"frozen":"0"}',
+}
+const points = computed(() => (Array.isArray(cfg.value?.checkpoints) ? cfg.value.checkpoints : []))
+function changePoint(i, key, value) {
+  update(
+    'checkpoints',
+    points.value.map((point, n) => (n === i ? { ...point, [key]: value } : point)),
+  )
+}
 function update(key, value) {
   const c = { ...cfg.value, [key]: value }
+  if (
+    props.kind === 'httpcheck' &&
+    key === 'route' &&
+    cfg.value.rules === examples[cfg.value.route]
+  )
+    c.rules = examples[value]
   if (key === 'mode' && value === 'manual' && !c.cases)
     c.cases = [{ title: '待补充用例', tag: '正常', steps: '', expected: '' }]
   emit('update:code', JSON.stringify(c, null, 2))
@@ -21,12 +39,27 @@ function updateCase(index, key, value) {
   arr[index] = { ...arr[index], [key]: value }
   emit('update:code', JSON.stringify({ [props.kind]: arr }, null, 2))
 }
+const alerts = [
+  ['budget', '耗时上限 ms · 0 不限制', 'number'],
+  ['failures', '连续失败告警门槛 · 1–20 次', 'number'],
+  ['simulate', '本地故障演练 · 仅演示环境生效', 'bool'],
+  ['notify', '启用 Lark 异常及恢复通知（会真实发送）', 'bool'],
+]
 const specs = {
+  httpcheck: [
+    ['target', '目标', ['demo', 'configured']],
+    ['route', '演示接口 · 外部环境忽略', ['health', 'order', 'balance']],
+    ['status', '预期 HTTP 状态', 'number'],
+    ['rules', '字段断言 JSON · 支持点路径'],
+    ...alerts,
+  ],
   inspect: [
     ['target', '目标', ['demo', 'configured']],
     ['selector', '元素选择器'],
     ['expected', '预期文案'],
-    ['notify', '失败时发送 Lark 通知', 'bool'],
+    ['viewport', '视口', ['desktop', 'mobile']],
+    ['screenshot', '保存失败截图 · 报告可能包含页面隐私', 'bool'],
+    ...alerts,
   ],
   review: [
     ['mode', '生成模式', ['rules', 'manual', 'llm']],
@@ -63,6 +96,8 @@ const specs = {
   ],
 }
 const labels = {
+  desktop: '桌面 960 × 540',
+  mobile: '手机 390 × 844',
   steady: '恒定负载',
   step: '阶梯加压',
   spike: '突增与恢复',
@@ -94,7 +129,7 @@ const records = computed(() =>
         >{{ title }}
         <select
           v-if="Array.isArray(type)"
-          :value="cfg[key]"
+          :value="cfg[key] ?? type[0]"
           @change="update(key, $event.target.value)"
         >
           <option v-for="v in type" :value="v" :key="v">{{ labels[v] || v }}</option>
@@ -112,7 +147,7 @@ const records = computed(() =>
         />
         <input
           v-else
-          :value="cfg[key]"
+          :value="cfg[key] ?? { budget: 0, failures: 1 }[key]"
           :type="type === 'number' ? 'number' : 'text'"
           step="any"
           @input="
@@ -121,6 +156,43 @@ const records = computed(() =>
         />
       </label>
     </template>
+    <p v-if="kind === 'inspect' || kind === 'httpcheck'" class="hint">
+      达到门槛时通知一次，持续失败不重复提醒，恢复后再通知一次。发送失败会在下一轮相同状态下重试。修改目标或断言会重置计数。
+    </p>
+    <section v-if="kind === 'inspect'">
+      <div v-for="(point, i) in points" :key="i" class="case">
+        <label
+          >检查点 {{ i + 2 }} 选择器<input
+            :value="point?.selector"
+            @input="changePoint(i, 'selector', $event.target.value)"
+        /></label>
+        <label
+          >检查点 {{ i + 2 }} 文案<input
+            :value="point?.expected"
+            @input="changePoint(i, 'expected', $event.target.value)"
+        /></label>
+        <button
+          class="link"
+          type="button"
+          @click="
+            update(
+              'checkpoints',
+              points.filter((_, n) => n !== i),
+            )
+          "
+        >
+          移除检查点
+        </button>
+      </div>
+      <button
+        class="secondary"
+        type="button"
+        :disabled="points.length >= 4"
+        @click="update('checkpoints', [...points, { selector: '', expected: '' }])"
+      >
+        添加检查点（{{ points.length + 1 }} / 5）
+      </button>
+    </section>
     <div v-for="(row, i) in records" :key="i" class="case">
       <label
         >用例 {{ i + 1

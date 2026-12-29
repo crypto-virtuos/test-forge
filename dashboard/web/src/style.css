@@ -61,6 +61,7 @@ svg:not(.brand svg) {
   --side: 76px;
 }
 aside {
+  overflow-y: auto;
   width: var(--side);
   background: #101e30;
   color: #aab9cc;

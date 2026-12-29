@@ -60,14 +60,20 @@ func execute(kind, config string) (status string, passed, total int, body string
 	return status, passed, len(rows), string(data)
 }
 func (s Store) work() error {
-	var id int64
-	var kind, config string
-	e := s.QueryRow("SELECT id,kind,config FROM runs WHERE status='queued' ORDER BY id LIMIT 1").Scan(&id, &kind, &config)
+	var id, task int64
+	var kind, config, origin string
+	e := s.QueryRow("SELECT id,kind,config,task_id,origin FROM runs WHERE status='queued' ORDER BY id LIMIT 1").Scan(&id, &kind, &config, &task, &origin)
 	if errors.Is(e, sql.ErrNoRows) {
 		return nil
 	}
 	if e != nil {
 		return e
+	}
+	if kind == "inspect" || kind == "httpcheck" {
+		config, e = s.monitorInput(id, task, origin, kind, config)
+		if e != nil {
+			return e
+		}
 	}
 	r, e := s.Exec("UPDATE runs SET status='running' WHERE id=? AND status='queued'", id)
 	if e != nil {
@@ -255,7 +261,7 @@ func main() {
 		}
 		if n == 0 {
 			for _, t := range templates {
-				if t.Kind == "app" || t.Kind == "load" {
+				if t.Kind == "app" || t.Kind == "load" || t.Kind == "httpcheck" {
 					continue
 				}
 				id, e := s.save(t)

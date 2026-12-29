@@ -90,6 +90,30 @@ class Integrations(unittest.TestCase):
             self.assertEqual(self.server.calls[0][0], "/lark")
             self.assertIn("关键区域", self.server.calls[0][1]["content"]["text"])
 
+    def test_incident_delivery(self):
+        with patch.dict(os.environ, TF_INSPECT_URL=self.base + "/health", TF_LARK_WEBHOOK=self.base + "/lark"):
+            previous = {}
+            for fail in [True, True, True, False, False]:
+                with patch("platforms.monitor.request_check") as request:
+                    def simulate(url, status, rules, detail):
+                        detail["elapsed"] = 10
+                        return ["业务异常"] if fail else []
+                    request.side_effect = simulate
+                    result = run("httpcheck", target="configured", notify=True, _monitor={"previous": previous})
+                    previous = result["monitor"]
+            self.assertEqual(len(self.server.calls), 2)
+            self.assertIn("巡检异常", self.server.calls[0][1]["content"]["text"])
+            self.assertIn("巡检恢复", self.server.calls[1][1]["content"]["text"])
+            self.assertFalse(run("httpcheck", target="configured", rules='{"value":true}')["errors"])
+            self.assertTrue(run("httpcheck", target="configured", rules='{"value":1}')["errors"])
+
+    def test_mobile_evidence(self):
+        row = run("inspect", viewport="mobile", screenshot=True,
+                  checkpoints=[{"selector":"button", "expected":"absent"}])
+        self.assertIn("检查点 2", row["errors"][0])
+        self.assertTrue(row["image"])
+        self.assertEqual(row["detail"]["viewport"], "390 × 844")
+
     def test_stream(self):
         self.assertFalse(run("ws")["errors"])
         self.assertTrue(run("ws", sequence=[100, 102])["errors"])
