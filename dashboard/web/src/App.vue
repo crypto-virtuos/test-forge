@@ -1,6 +1,7 @@
 <script setup>
+import ConfigFields from './ConfigFields.vue'
 import {ref,computed,onMounted,onUnmounted} from 'vue'
-import {LayoutDashboard,Layers,Clock3,History,Plus,Play,RefreshCw,ChevronRight,X,Terminal,Search,Database,CheckCircle2,Activity,AlertCircle,FileJson,CalendarClock,MoreHorizontal,Pencil,Trash2,Menu,ArrowRight,Copy,Download,PanelLeft} from 'lucide-vue-next'
+import {LayoutDashboard,Layers,Clock3,History,Plus,Play,RefreshCw,ChevronRight,X,Search,Database,CheckCircle2,AlertCircle,CalendarClock,Pencil,Trash2,Menu,ArrowRight,Copy,Download,PanelLeft} from 'lucide-vue-next'
 
 const nav = [['质量概览',LayoutDashboard], ['测试任务',Layers], ['定时计划',Clock3], ['执行记录',History]]
 const kinds={api:'接口回归',spot:'资金对账',inspect:'页面巡检',review:'用例评审',visual:'视觉回归',app:'App 双端',ws:'行情推送',load:'性能压测'}
@@ -130,7 +131,7 @@ onUnmounted(()=>{clearInterval(timer);clearTimeout(hide);window.removeEventListe
 </div>
 <div class="charts">
 <section class="card"><div class="row"><h2>用例执行趋势</h2><div class="legend"><em></em>通过<em class="bad"></em>失败</div></div>
- <div v-if="recent.length" class="plot"><div class="gridlines"><span v-for="v in [maxCount,Math.floor(maxCount/2),0]" :key="v">{{v}}</span></div>
+ <div v-if="recent.length" class="plot"><div class="gridlines"><span v-for="v in [maxCount,maxCount/2,0]" :key="v">{{v}}</span></div>
  <button v-for="r in recent" :key="r.id" :title="r.name+' · '+r.passed+'/'+r.total" @click="openRun(r.id)">
  <i class="bad" :style="{height:100*(r.total-r.passed)/maxCount+'%'}"></i><i :style="{height:100*r.passed/maxCount+'%'}"></i><small>#{{r.id}}</small></button>
  </div><p class="empty" v-else>跑一次任务后，这里会按执行编号展示通过与失败用例数。</p>
@@ -169,7 +170,9 @@ onUnmounted(()=>{clearInterval(timer);clearTimeout(hide);window.removeEventListe
 <label v-if="!editing.id">选择模板<select v-model="pick" @change="template"><option v-for="(t,i) in db.templates" :value="i" :key="i">{{t.name}}</option></select></label>
 <label>任务名称<input required maxlength="80" v-model="editing.name"></label>
 <label>周期（秒） · 0 关闭，10 秒起<input type="number" required min="0" max="604800" v-model.number="editing.every"></label>
-<label>配置 JSON · {{kinds[editing.kind]}}<p>{{tips[editing.kind]}}</p><textarea spellcheck="false" required v-model="code"></textarea></label>
+<p class="hint">{{tips[editing.kind]}}</p>
+<ConfigFields :kind="editing.kind" v-model:code="code"/>
+<details :open="editing.kind==='spot'||editing.kind==='api'||code.includes('&quot;manual&quot;')"><summary>高级配置 · JSON</summary><textarea spellcheck="false" required v-model="code"></textarea></details>
 <p v-if="problem" class="error">{{problem}}</p>
 <footer><button class="secondary" :disabled="saving">保存</button><button type="button" class="primary" :disabled="saving" @click="save(true)"><Play/>保存并执行</button></footer>
 </form>
@@ -179,7 +182,12 @@ onUnmounted(()=>{clearInterval(timer);clearTimeout(hide);window.removeEventListe
 <div class="result" v-for="(r,i) in detail.result" :key="i">
 <b><span :class="['badge',r.errors.length?'failed':'passed']">{{r.errors.length?'失败':'通过'}}</span> {{r.name}}</b>
 <p class="error" v-for="e in r.errors" :key="e">{{e}}</p>
-<pre v-if="r.detail">{{typeof r.detail==='string'?r.detail:JSON.stringify(r.detail,null,2)}}</pre>
+<template v-if="r.detail?.cases">
+<p v-for="(round,j) in r.detail.reviews" :key="j">第 {{j+1}} 轮 · {{round.score}} 分 · {{round.missing.length?'待补充 '+round.missing.join('、'):'规则项齐全'}}</p>
+<div v-for="(c,n) in r.detail.cases" :key="n" class="hint"><b>{{c.tag}} · {{c.title}}</b><p>操作　{{c.steps}}</p><p>预期　{{c.expected}}</p></div>
+</template>
+<div class="hint" v-else-if="r.detail?.requests">请求 {{r.detail.requests}} 次　失败率 {{(r.detail.failed*100).toFixed(1)}}%　P95 {{r.detail.p95_ms.toFixed(2)}} ms</div>
+<pre v-else-if="r.detail">{{typeof r.detail==='string'?r.detail:JSON.stringify(r.detail,null,2)}}</pre>
 <img v-if="r.image" :src="'data:image/jpeg;base64,'+r.image" alt="视觉差异图">
 </div>
 <details><summary>查看执行时的配置快照</summary><pre>{{JSON.stringify(detail.config,null,2)}}</pre></details>

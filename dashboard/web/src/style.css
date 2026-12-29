@@ -99,3 +99,8 @@ h1{font-size:22px}.heading p{max-width:220px;font-size:12px}.primary,.secondary{
 .drawer{padding:0 16px 25px}header{gap:6px}.name{max-width:175px}.actions{gap:3px}
 th,td{padding:12px 8px}td:first-child,th:first-child{padding-left:13px}
 }
+.case{display:grid;gap:8px;grid-template-columns:1.3fr 1fr .65fr}.case label{min-width:0;margin:8px 0;font-size:12px}
+.checkbox{display:flex;align-items:center;gap:10px}.checkbox input{width:auto;margin:0}
+.hint{background:#eff6f6;padding:12px;border-radius:7px;margin:14px 0;color:#26504d}
+.drawer footer{position:sticky;bottom:-1px;background:white;padding:14px 0 18px;border-top:1px solid var(--line)}
+.drawer{padding-bottom:0}

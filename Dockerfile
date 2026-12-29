@@ -16,12 +16,13 @@ FROM grafana/k6:1.3.0 AS load
 FROM python:3.12-slim-bookworm
 WORKDIR /app
 COPY dashboard/requirements.txt dashboard/
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers PYTHONDONTWRITEBYTECODE=1 TF_SQLITE=/data/testforge.db
-RUN pip install --no-cache-dir -r dashboard/requirements.txt && python -m playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/* && useradd -m -u 10001 forge && mkdir /data && chown forge /data
+ENV TF_CHROME=/usr/bin/chromium PYTHONDONTWRITEBYTECODE=1 TF_SQLITE=/data/testforge.db
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 chromium && pip install --no-cache-dir -r dashboard/requirements.txt && rm -rf /var/lib/apt/lists/* && useradd -m -u 10001 forge && mkdir /data && chown forge /data
 COPY --from=api /server /usr/local/bin/forge
 COPY --from=load /usr/bin/k6 /usr/local/bin/k6
 COPY --from=web /web/dist dashboard/web/dist
 COPY dashboard/templates.json dashboard/load.js dashboard/
+COPY dashboard/integrations.py dashboard/smoke.py dashboard/
 COPY forge.py ./
 COPY platforms platforms
 COPY frameworks frameworks
