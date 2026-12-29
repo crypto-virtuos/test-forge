@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: TestForge
+    type: file
+    options:
+      path: /etc/testforge

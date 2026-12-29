@@ -1,0 +1,124 @@
+{
+  "uid": "testforge",
+  "title": "TestForge / 质量与负载",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "执行次数",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 6
+      },
+      "datasource": {
+        "type": "mysql",
+        "uid": "forge-mysql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT count(*) AS value FROM runs WHERE $__unixEpochFilter(created) AND 1=1",
+          "format": "table",
+          "rawQuery": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "失败与中断",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 6
+      },
+      "datasource": {
+        "type": "mysql",
+        "uid": "forge-mysql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT count(*) AS value FROM runs WHERE $__unixEpochFilter(created) AND status IN ('failed','error')",
+          "format": "table",
+          "rawQuery": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "k6 请求数",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 6
+      },
+      "datasource": {
+        "type": "mysql",
+        "uid": "forge-mysql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT sum(JSON_EXTRACT(result,'$[0].detail.requests')) AS value FROM runs WHERE $__unixEpochFilter(created) AND kind='load'",
+          "format": "table",
+          "rawQuery": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "k6 最近各轮 P95 耗时",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "mysql",
+        "uid": "forge-mysql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawSql": "SELECT FROM_UNIXTIME(created) AS time, JSON_EXTRACT(result,'$[0].detail.p95_ms') + 0 AS value FROM runs WHERE $__unixEpochFilter(created) AND kind='load' AND JSON_EXTRACT(result,'$[0].detail.p95_ms') IS NOT NULL ORDER BY created",
+          "format": "time_series",
+          "rawQuery": true
+        }
+      ]
+    }
+  ]
+}

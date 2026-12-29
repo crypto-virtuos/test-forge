@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: testforge
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: testforge}
+  template:
+    metadata:
+      labels: {app: testforge}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: console
+          image: testforge:local
+          imagePullPolicy: IfNotPresent
+          args: []
+          ports: [{containerPort: 8716}]
+          env:
+            - name: TF_MYSQL_DSN
+              valueFrom:
+                secretKeyRef: {name: testforge-db, key: dsn}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8716
+              httpHeaders: [{name: Host, value: "localhost:8716"}]
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: testforge
+spec:
+  selector: {app: testforge}
+  ports: [{port: 8716, targetPort: 8716}]

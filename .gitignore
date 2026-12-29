@@ -6,3 +6,8 @@ __pycache__/
 .env.*
 reports/
 !platforms/reports/
+
+/dashboard/web/node_modules/
+/dashboard/web/dist/
+/.testforge/
+/.demoenv/

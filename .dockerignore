@@ -1,0 +1,10 @@
+*
+!forge.py
+!dashboard/
+!platforms/
+!frameworks/
+!tools/
+**/__pycache__
+dashboard/web/dist
+dashboard/web/node_modules
+**/.env*

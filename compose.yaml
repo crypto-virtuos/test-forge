@@ -1,0 +1,41 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: testforge
+      MYSQL_USER: forge
+      MYSQL_PASSWORD: ${TF_DB_PASSWORD:?Set TF_DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      TF_READER_PASSWORD: ${TF_READER_PASSWORD:?Set TF_READER_PASSWORD}
+    volumes:
+      - db:/var/lib/mysql
+      - ./deploy/mysql-init.sh:/docker-entrypoint-initdb.d/reader.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -uforge testforge -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  console:
+    image: testforge:local
+    build: .
+    environment:
+      TF_MYSQL_DSN: "forge:${TF_DB_PASSWORD}@tcp(mysql:3306)/testforge?charset=utf8mb4"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports: ["127.0.0.1:8716:8716"]
+  grafana:
+    image: grafana/grafana:12.1.1
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${TF_GRAFANA_PASSWORD:?Set TF_GRAFANA_PASSWORD}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      TF_DB_PASSWORD: ${TF_READER_PASSWORD:?Set TF_READER_PASSWORD}
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/panels:/etc/testforge:ro
+volumes:
+  db:

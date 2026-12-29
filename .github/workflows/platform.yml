@@ -1,0 +1,70 @@
+name: TestForge Platform
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_DATABASE: testforge
+          MYSQL_USER: forge
+          MYSQL_PASSWORD: ephemeral-ci
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+          cache-dependency-path: dashboard/go.sum
+      - working-directory: dashboard
+        run: go test -race -count=1 ./...
+      - working-directory: dashboard
+        env:
+          TF_TEST_MYSQL_DSN: "forge:ephemeral-ci@tcp(127.0.0.1:3306)/testforge?charset=utf8mb4"
+        run: go test -count=1 -v ./...
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build and start isolated stack
+        run: |
+          for name in TF_DB_PASSWORD TF_GRAFANA_PASSWORD TF_READER_PASSWORD; do
+            echo "$name=$(openssl rand -hex 16)" >> .env
+          done
+          docker compose up -d --build
+          curl --retry 20 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:8716/health
+      - name: Validate MySQL, Vue, Python workers and Grafana
+        run: |
+          set -a
+          . ./.env
+          set +a
+          curl -fsS http://127.0.0.1:8716/ | grep TestForge
+          curl -fsS http://127.0.0.1:8716/api/overview | jq -e '.driver=="mysql"'
+          curl --retry 20 --retry-delay 2 --retry-all-errors -fsS -u "admin:$TF_GRAFANA_PASSWORD" http://127.0.0.1:3000/api/dashboards/uid/testforge | jq -e '.dashboard.panels|length==4'
+          curl -fsS -u "admin:$TF_GRAFANA_PASSWORD" http://127.0.0.1:3000/api/datasources/uid/forge-mysql/health | jq -e '.status=="OK"'
+          docker compose exec -T console python - <<'PY'
+          import time, json
+          from urllib.request import urlopen
+          from platforms.worker import dispatch
+          for _ in range(40):
+              rows = json.load(urlopen('http://localhost:8716/api/overview'))['runs']
+              if len(rows)==5 and all(r['status'] in ('passed','failed') for r in rows):
+                  break
+              time.sleep(1)
+          assert sum(r['status']=='passed' for r in rows)==4, rows
+          assert rows[0]['status']=='failed'
+          for kind, config in [('inspect',dict(target='demo',selector='#order',expected='BTC')),
+                               ('visual',dict(baseline='demo',shift=0,max_ratio=0.005)),
+                               ('load',dict(vus=1,seconds=1,p95_ms=500))]:
+              assert not dispatch(kind,config)[0]['errors'],kind
+          PY
+      - if: always()
+        run: docker compose down -v
