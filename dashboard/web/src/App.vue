@@ -1,9 +1,11 @@
 <script setup>
+import Toolbox from './Toolbox.vue'
 import Bench from './Bench.vue'
 import LoadResult from './LoadResult.vue'
 import ConfigFields from './ConfigFields.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
+  Wrench,
   Gauge,
   LayoutDashboard,
   Layers,
@@ -34,6 +36,7 @@ const nav = [
   ['定时计划', Clock3],
   ['执行记录', History],
   ['性能实验室', Gauge],
+  ['测试工具箱', Wrench],
 ]
 const kinds = {
   api: '接口回归',
@@ -384,11 +387,17 @@ onUnmounted(() => {
                   '仅展示已启用周期的任务，周期设为 0 可关闭调度',
                   '最近 100 条 · 点击记录查看断言和执行快照',
                   '本地只读压测 · 执行机与 Mock 服务共享资源',
+                  '12 个工具 · 输入不上传，支持导入及导出 JSON',
                 ][page]
               }}
             </p>
           </div>
-          <button class="primary" :disabled="!db.templates.length" @click="newTask">
+          <button
+            v-if="page !== 5"
+            class="primary"
+            :disabled="!db.templates.length"
+            @click="newTask"
+          >
             <Plus />{{ page === 4 ? '新建压测' : '新建任务' }}
           </button>
         </div>
@@ -468,6 +477,7 @@ onUnmounted(() => {
           @open="openRun"
           @launch="launch"
         />
+        <Toolbox v-else-if="page === 5" :runs="runs" :api="api" />
         <section v-else class="card table">
           <div class="row">
             <h2>{{ page === 0 ? '最近执行' : nav[page][0] + ' · ' + list.length }}</h2>

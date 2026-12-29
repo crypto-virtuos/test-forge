@@ -34,6 +34,8 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
+      - name: Test browser toolbox rules
+        run: node --test dashboard/web/tests/*.test.js
       - name: Build and start isolated stack
         run: |
           for name in TF_DB_PASSWORD TF_GRAFANA_PASSWORD TF_READER_PASSWORD; do
