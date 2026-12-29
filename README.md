@@ -1,6 +1,42 @@
 # TestForge · 自动化测试工具与质量平台
 
-用一笔「跨两档成交后撤单」的现货订单，演示如何校验 HTTP 接口、独立复算成交与资金、定位失败字段。默认只访问本机临时 Mock，不需要交易所账号、API Key 或第三方 Python 包。
+TestForge 测试大牛将用例配置、定时调度、失败定位与快照复跑放在同一工作台。面向单机演示和本地测试，默认使用模拟数据，无需交易账号。
+
+[平台手册与演示脚本](docs/platform.md) · [模板](dashboard/templates.json) · [部署配置](compose.yaml) · [CI 验收](https://github.com/crypto-virtuos/test-forge/actions/workflows/platform.yml)
+
+![测试管理平台 · 实际运行截图](docs/dashboard.png)
+
+## 启动 Web 管理台
+
+准备 Go 1.25、C 编译器、Python 3.12 和 Node.js 22.12+。在 macOS 或 Linux 下执行以下命令。
+
+```sh
+git clone https://github.com/crypto-virtuos/test-forge.git
+cd test-forge
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r dashboard/requirements.txt
+.venv/bin/python -m playwright install chromium
+./start.sh
+```
+
+打开 [本地控制台](http://127.0.0.1:8716/)。首次执行含一条**故意重复成交**的失败样例。可从错误记录展开快照，复制任务，把第二笔成交 ID 从 T1 改为 T2，再执行对照。
+
+| 功能 | 入口与技术 |
+| --- | --- |
+| 管理台 | [Vue 3](dashboard/web/src/) · [Go / Gin](dashboard/main.go) · [MySQL 或 SQLite](dashboard/store.go) |
+| 自动巡检 | [Playwright 页面检查、Lark 告警与本地预览](platforms/probes.py) |
+| 用例生成评审 | [规则、手工用例、可选模型生成和一轮修订](platforms/review.py) |
+| App 自动化 | [Appium Android / iOS 元素冒烟](platforms/special.py)，需要测试设备 |
+| 视觉回归 | [本地 PNG 设计稿 MCP](platforms/design_mcp.py) · Playwright · OpenCV |
+| 交易专项 | WebSocket 连续性、接口回归和现货对账 |
+| 性能 | [k6 只读负载](dashboard/load.js) · [Grafana 面板](deploy/grafana/panels/quality.json) |
+| 部署 | [Docker Compose](compose.yaml) · [Kubernetes 单副本清单](deploy/kubernetes.yaml) |
+
+k6 需单独安装。仅供可信环境使用，未提供公网登录或权限管理。外部服务与真机配置详见 [平台手册](docs/platform.md)。
+
+## 独立 Python 工具
+
+以下 CLI 只需要 Python 标准库，使用模拟接口和独立账务快照。
 
 [运行示例](#快速开始) · [用例格式与对账规则](docs/cases.md) · [建设路线](docs/roadmap.md) · [旧版接口框架](#旧版接口框架)
 

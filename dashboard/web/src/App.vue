@@ -1,198 +1,601 @@
 <script setup>
 import ConfigFields from './ConfigFields.vue'
-import {ref,computed,onMounted,onUnmounted} from 'vue'
-import {LayoutDashboard,Layers,Clock3,History,Plus,Play,RefreshCw,ChevronRight,X,Search,Database,CheckCircle2,AlertCircle,CalendarClock,Pencil,Trash2,Menu,ArrowRight,Copy,Download,PanelLeft} from 'lucide-vue-next'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import {
+  LayoutDashboard,
+  Layers,
+  Clock3,
+  History,
+  Plus,
+  Play,
+  RefreshCw,
+  ChevronRight,
+  X,
+  Search,
+  Database,
+  CheckCircle2,
+  AlertCircle,
+  CalendarClock,
+  Pencil,
+  Trash2,
+  Menu,
+  ArrowRight,
+  Copy,
+  Download,
+  PanelLeft,
+} from 'lucide-vue-next'
 
-const nav = [['质量概览',LayoutDashboard], ['测试任务',Layers], ['定时计划',Clock3], ['执行记录',History]]
-const kinds={api:'接口回归',spot:'资金对账',inspect:'页面巡检',review:'用例评审',visual:'视觉回归',app:'App 双端',ws:'行情推送',load:'性能压测'}
-const tips={api:'本地 Mock · 检查 GET 状态码和 JSON 字段',spot:'离线快照 · 复算限价买单、成交与解冻',inspect:'demo 为内置页面，configured 使用服务端 TF_PAGE_URL。notify=true 需要 Lark 配置。',review:'rules 离线检查，manual 自定义 cases，llm 调用已配置的模型。评分未达标会退回。',visual:'demo 可修改 shift 模拟按钮偏移。mcp 模式需配置设计稿 PNG 与页面。',app:'Android / iOS · 需 Appium 服务、设备及对应 capabilities',ws:'demo 模拟 WebSocket 推送。configured 接收带 seq 字段的消息。',load:'本地只读 Mock · 最多 5 VU，最长 30 秒，需 k6'}
-const statuses={passed:'通过',failed:'失败',running:'执行中',queued:'排队中',error:'中断'}
-const sources={timer:'定时',demo:'演示',manual:'手动',retry:'重跑'}
-const page=ref(0), query=ref(''),filter=ref(''), menu=ref(false),mini=ref(false)
-const db=ref({tasks:[],runs:[],templates:[],driver:''}), fault=ref(''),notice=ref(''),loading=ref(false)
-const editing=ref(null),code=ref(''),detail=ref(null),problem=ref(''),saving=ref(false),pick=ref(0)
-let timer, hide, pending=false
-const tasks=computed(()=>db.value.tasks), runs=computed(()=>db.value.runs)
-const planned=computed(()=>tasks.value.filter(t=>t.every))
-const done=computed(()=>runs.value.filter(r=>!['running','queued'].includes(r.status)))
-const ok=computed(()=>done.value.filter(r=>r.status==='passed').length)
-const rate=computed(()=>done.value.length?+(100*ok.value/done.value.length).toFixed(1):0)
-const recent=computed(()=>done.value.slice(0,12).reverse())
-const maxCount=computed(()=>Math.max(2,...recent.value.map(r=>r.total)))
-const metrics=computed(()=>[
- ['测试任务',tasks.value.length,'项',Layers,'purple',1],
- ['定时计划',planned.value.length,'项',CalendarClock,'sky',2],
- ['已完成执行',done.value.length,'次',CheckCircle2,'mint',3],
- ['异常执行',done.value.length-ok.value,'次',AlertCircle,'red',3]
+const nav = [
+  ['质量概览', LayoutDashboard],
+  ['测试任务', Layers],
+  ['定时计划', Clock3],
+  ['执行记录', History],
+]
+const kinds = {
+  api: '接口回归',
+  spot: '资金对账',
+  inspect: '页面巡检',
+  review: '用例评审',
+  visual: '视觉回归',
+  app: 'App 双端',
+  ws: '行情推送',
+  load: '性能压测',
+}
+const tips = {
+  api: '本地 Mock · 检查 GET 状态码和 JSON 字段',
+  spot: '离线快照 · 复算限价买单、成交与解冻',
+  inspect: 'demo 为内置页面，configured 使用服务端 TF_PAGE_URL。notify=true 需要 Lark 配置。',
+  review: 'rules 离线检查，manual 自定义 cases，llm 调用已配置的模型。评分未达标会退回。',
+  visual: 'demo 可修改 shift 模拟按钮偏移。mcp 模式需配置设计稿 PNG 与页面。',
+  app: 'Android / iOS · 需 Appium 服务、设备及对应 capabilities',
+  ws: 'demo 模拟 WebSocket 推送。configured 接收带 seq 字段的消息。',
+  load: '本地只读 Mock · 最多 5 VU，最长 30 秒，需 k6',
+}
+const statuses = {
+  passed: '通过',
+  failed: '失败',
+  running: '执行中',
+  queued: '排队中',
+  error: '中断',
+}
+const sources = { timer: '定时', demo: '演示', manual: '手动', retry: '重跑' }
+const page = ref(0),
+  query = ref(''),
+  filter = ref(''),
+  menu = ref(false),
+  mini = ref(false)
+const db = ref({ tasks: [], runs: [], templates: [], driver: '' }),
+  fault = ref(''),
+  notice = ref(''),
+  loading = ref(false)
+const editing = ref(null),
+  code = ref(''),
+  detail = ref(null),
+  problem = ref(''),
+  saving = ref(false),
+  pick = ref(0)
+let timer,
+  hide,
+  pending = false
+const tasks = computed(() => db.value.tasks),
+  runs = computed(() => db.value.runs)
+const planned = computed(() => tasks.value.filter((t) => t.every))
+const done = computed(() => runs.value.filter((r) => !['running', 'queued'].includes(r.status)))
+const ok = computed(() => done.value.filter((r) => r.status === 'passed').length)
+const rate = computed(() =>
+  done.value.length ? +((100 * ok.value) / done.value.length).toFixed(1) : 0,
+)
+const recent = computed(() => done.value.slice(0, 12).reverse())
+const maxCount = computed(() => Math.max(2, ...recent.value.map((r) => r.total)))
+const metrics = computed(() => [
+  ['测试任务', tasks.value.length, '项', Layers, 'purple', 1],
+  ['定时计划', planned.value.length, '项', CalendarClock, 'sky', 2],
+  ['已完成执行', done.value.length, '次', CheckCircle2, 'mint', 3],
+  ['异常执行', done.value.length - ok.value, '次', AlertCircle, 'red', 3],
 ])
-const isTask=computed(()=>page.value===1||page.value===2)
-const list=computed(()=>{
- let rows=page.value===1?tasks.value:page.value===2?planned.value:runs.value
- return rows.filter(t=>(t.name+' '+kinds[t.kind]+' #'+t.id).toLowerCase().includes(query.value.trim().toLowerCase()) &&
- (!filter.value||(isTask.value?t.kind===filter.value:filter.value==='bad'?['failed','error'].includes(t.status):t.status===filter.value))).slice(0,page.value===0?6:Infinity)
+const isTask = computed(() => page.value === 1 || page.value === 2)
+const list = computed(() => {
+  let rows = page.value === 1 ? tasks.value : page.value === 2 ? planned.value : runs.value
+  return rows
+    .filter(
+      (t) =>
+        (t.name + ' ' + kinds[t.kind] + ' #' + t.id)
+          .toLowerCase()
+          .includes(query.value.trim().toLowerCase()) &&
+        (!filter.value ||
+          (isTask.value
+            ? t.kind === filter.value
+            : filter.value === 'bad'
+              ? ['failed', 'error'].includes(t.status)
+              : t.status === filter.value)),
+    )
+    .slice(0, page.value === 0 ? 6 : Infinity)
 })
-const fmt=t=>new Date(t*1000).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
-const period=t=>t%3600===0?t/3600+' 小时':t%60===0?t/60+' 分钟':t+' 秒'
-const duration=t=>t>=1000?(t/1000).toFixed(2)+' s':t+' ms'
-const busy=t=>runs.value.some(r=>r.taskId===t.id&&['running','queued'].includes(r.status))
-function go(i,bad=false){page.value=i;query.value='';filter.value=bad?'bad':'';menu.value=false}
-function toast(msg){notice.value=msg;clearTimeout(hide);hide=setTimeout(()=>notice.value='',3500)}
-async function api(path,method='GET',data){
- const res=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json','X-TestForge':'1'},body:JSON.stringify(data)})
- if(res.status===204)return
- const json=await res.json()
- if(!res.ok)throw Error(json.error||'请求失败')
- return json
+const fmt = (t) =>
+  new Date(t * 1000).toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+const period = (t) =>
+  t % 3600 === 0 ? t / 3600 + ' 小时' : t % 60 === 0 ? t / 60 + ' 分钟' : t + ' 秒'
+const duration = (t) => (t >= 1000 ? (t / 1000).toFixed(2) + ' s' : t + ' ms')
+const busy = (t) =>
+  runs.value.some((r) => r.taskId === t.id && ['running', 'queued'].includes(r.status))
+function go(i, bad = false) {
+  page.value = i
+  query.value = ''
+  filter.value = bad ? 'bad' : ''
+  menu.value = false
 }
-async function refresh(){
- if(pending)return
- pending=true
- try{
- db.value=await api('overview')
- const selected=detail.value
- if(selected&&!selected.result){
- const next=await api('runs/'+selected.id)
- if(detail.value===selected)detail.value=next
- }
- fault.value=''
- }catch(e){fault.value='无法连接服务，请检查后端进程'}finally{pending=false}
+function toast(msg) {
+  notice.value = msg
+  clearTimeout(hide)
+  hide = setTimeout(() => (notice.value = ''), 3500)
 }
-function edit(t){
- const item=t||{...db.value.templates[0],id:0,every:0}
- if(!item.config)return
- editing.value={...item}
- code.value=JSON.stringify(item.config,null,2)
- problem.value=''
- pick.value=Math.max(0,db.value.templates.findIndex(v=>v.name===item.name))
+async function api(path, method = 'GET', data) {
+  const res = await fetch('/api/' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-TestForge': '1' },
+    body: JSON.stringify(data),
+  })
+  if (res.status === 204) return
+  const json = await res.json()
+  if (!res.ok) throw Error(json.error || '请求失败')
+  return json
 }
-function template(){
- const t=db.value.templates[pick.value]
- Object.assign(editing.value,{kind:t.kind,name:t.name})
- code.value=JSON.stringify(t.config,null,2)
+async function refresh() {
+  if (pending) return
+  pending = true
+  try {
+    db.value = await api('overview')
+    const selected = detail.value
+    if (selected && !selected.result) {
+      const next = await api('runs/' + selected.id)
+      if (detail.value === selected) detail.value = next
+    }
+    fault.value = ''
+  } catch (e) {
+    fault.value = '无法连接服务，请检查后端进程'
+  } finally {
+    pending = false
+  }
 }
-async function save(start){
- if(saving.value)return
- saving.value=true
- try{
- const t=editing.value
- const result=await api('tasks','POST',{...t,config:JSON.parse(code.value)})
- editing.value=null;go(1)
- if(start)await launch(result.id);else toast('任务已保存')
- await refresh()
- }catch(e){problem.value=e.message}finally{saving.value=false}
+function edit(t) {
+  const item = t || { ...db.value.templates[0], id: 0, every: 0 }
+  if (!item.config) return
+  editing.value = { ...item }
+  code.value = JSON.stringify(item.config, null, 2)
+  problem.value = ''
+  pick.value = Math.max(
+    0,
+    db.value.templates.findIndex((v) => v.name === item.name),
+  )
 }
-async function openRun(id){
- try{detail.value=await api('runs/'+id)}catch(e){toast(e.message)}
+function template() {
+  const t = db.value.templates[pick.value]
+  Object.assign(editing.value, { kind: t.kind, name: t.name })
+  code.value = JSON.stringify(t.config, null, 2)
 }
-async function launch(id,retry=false){
- try{
- const res=await api(retry?'runs/'+id+'/retry':'tasks/'+id+'/run','POST')
- await openRun(res.id);await refresh()
- }catch(e){toast(e.message)}
+async function save(start) {
+  if (saving.value) return
+  saving.value = true
+  try {
+    const t = editing.value
+    const config = JSON.parse(code.value)
+    if (
+      !t.name.trim() ||
+      !Number.isInteger(t.every) ||
+      (t.every !== 0 && (t.every < 10 || t.every > 604800))
+    )
+      throw Error('请填写名称和有效调度周期')
+    if (
+      ['api', 'spot'].includes(t.kind) &&
+      (!Array.isArray(config[t.kind]) || !config[t.kind].length)
+    )
+      throw Error('至少需要一条用例')
+    const result = await api('tasks', 'POST', { ...t, config })
+    editing.value = null
+    go(1)
+    if (start) await launch(result.id)
+    else toast('任务已保存')
+    await refresh()
+  } catch (e) {
+    problem.value = e.message
+  } finally {
+    saving.value = false
+  }
 }
-async function remove(t){
- if(!confirm('删除任务「'+t.name+'」？历史执行记录将保留。'))return
- try{await api('tasks/'+t.id,'DELETE');await refresh();toast('任务已删除')}catch(e){toast(e.message)}
+async function openRun(id) {
+  try {
+    detail.value = await api('runs/' + id)
+  } catch (e) {
+    toast(e.message)
+  }
 }
-async function reload(){loading.value=true;await refresh();setTimeout(()=>loading.value=false,450)}
-function download(){
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify(detail.value,null,2)],{type:'application/json'}))
- a.download='testforge-'+detail.value.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+async function launch(id, retry = false) {
+  try {
+    const res = await api(retry ? 'runs/' + id + '/retry' : 'tasks/' + id + '/run', 'POST')
+    await openRun(res.id)
+    await refresh()
+  } catch (e) {
+    toast(e.message)
+  }
 }
-function esc(e){if(e.key==='Escape'){menu.value=false;editing.value=null;detail.value=null}}
-onMounted(()=>{refresh();timer=setInterval(refresh,1800);window.addEventListener('keydown',esc)})
-onUnmounted(()=>{clearInterval(timer);clearTimeout(hide);window.removeEventListener('keydown',esc)})
+async function remove(t) {
+  if (!confirm('删除任务「' + t.name + '」？历史执行记录将保留。')) return
+  try {
+    await api('tasks/' + t.id, 'DELETE')
+    await refresh()
+    toast('任务已删除')
+  } catch (e) {
+    toast(e.message)
+  }
+}
+async function reload() {
+  loading.value = true
+  await refresh()
+  setTimeout(() => (loading.value = false), 450)
+}
+function download() {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(detail.value, null, 2)], { type: 'application/json' }),
+  )
+  a.download = 'testforge-' + detail.value.id + '.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+function closeDrawer() {
+  editing.value = null
+  detail.value = null
+}
+function esc(e) {
+  if (e.key === 'Escape') {
+    menu.value = false
+    editing.value = null
+    detail.value = null
+  }
+}
+onMounted(() => {
+  refresh()
+  timer = setInterval(refresh, 1800)
+  window.addEventListener('keydown', esc)
+})
+onUnmounted(() => {
+  clearInterval(timer)
+  clearTimeout(hide)
+  window.removeEventListener('keydown', esc)
+})
 </script>
 <template>
-<div class="layout" :class="{mini}">
-<div v-if="menu" class="overlay mobile" @click="menu=false"></div>
-<aside :class="{show:menu}">
- <div class="brand"><svg viewBox="0 0 32 32" width="31" fill="currentColor"><path d="M2 3H31L26 10H2M2 14H23L18 21H2M2 25H15L10 31H2"/></svg><span>TestForge</span></div>
- <label>工作空间</label>
- <button v-for="([label,icon],i) in nav" :key="label" :title="label" :class="{active:page===i}" @click="go(i)"><component :is="icon"/><span>{{label}}</span><small v-if="i===2&&planned.length">{{planned.length}}</small></button>
- <div class="asideEnd"><Database/><span>{{db.driver==='mysql'?'MySQL':'SQLite'}}<small>单机工作空间</small></span></div>
-</aside>
-<div class="work">
-<header><button class="mobile icon" aria-label="菜单" @click="menu=true"><Menu/></button><button class="desktop icon" aria-label="收起导航" @click="mini=!mini"><PanelLeft/></button>
- <span>测试大牛</span><ChevronRight/><b>{{nav[page][0]}}</b><i class="spacer"></i>
- <span class="online" :class="{offline:fault}">{{fault?'离线':'服务在线'}}</span><button aria-label="刷新" class="icon" @click="reload"><RefreshCw :class="{spin:loading}"/></button>
-</header>
-<main>
-<div v-if="fault" class="error">{{fault}}</div>
-<div class="heading"><div><h1>{{nav[page][0]}}</h1>
-<p>{{['最近 100 条执行记录 · 每 2 秒自动更新','管理用例配置，按任务执行或创建定时计划','仅展示已启用周期的任务，可编辑周期或关闭调度','最近 100 条 · 点击记录查看断言和执行快照'][page]}}</p></div>
-<button class="primary" :disabled="!db.templates.length" @click="edit()"><Plus/>新建任务</button></div>
-<template v-if="page===0">
-<div class="metrics">
- <button v-for="[label,n,unit,icon,tone,to] in metrics" :key="label" class="card metric" @click="go(to,tone==='red')">
- <div><span>{{label}}</span><strong>{{n}} <small>{{unit}}</small></strong></div>
- <div class="tile" :class="tone"><component :is="icon"/></div></button>
-</div>
-<div class="charts">
-<section class="card"><div class="row"><h2>用例执行趋势</h2><div class="legend"><em></em>通过<em class="bad"></em>失败</div></div>
- <div v-if="recent.length" class="plot"><div class="gridlines"><span v-for="v in [maxCount,maxCount/2,0]" :key="v">{{v}}</span></div>
- <button v-for="r in recent" :key="r.id" :title="r.name+' · '+r.passed+'/'+r.total" @click="openRun(r.id)">
- <i class="bad" :style="{height:100*(r.total-r.passed)/maxCount+'%'}"></i><i :style="{height:100*r.passed/maxCount+'%'}"></i><small>#{{r.id}}</small></button>
- </div><p class="empty" v-else>跑一次任务后，这里会按执行编号展示通过与失败用例数。</p>
-</section>
-<section class="card"><h2>执行通过率</h2>
- <div class="ringBox"><div class="ring" :style="{'--rate':rate+'%','--rest':done.length?'#fa856e':'#e9edf2'}"><div><strong>{{done.length?rate+'%':'—'}}</strong><small>按执行次数</small></div></div>
- <div class="counts"><div><em></em>通过 <b>{{ok}}</b></div><div><em class="bad"></em>异常 <b>{{done.length-ok}}</b></div></div></div>
-</section>
-</div>
-</template>
-<section class="card table">
-<div class="row"><h2>{{page===0?'最近执行':nav[page][0]+' · '+list.length}}</h2>
-<button class="link" v-if="page===0" @click="go(3)">全部记录 <ArrowRight/></button>
-<div v-else class="tools"><label class="input"><Search/><input placeholder="搜索名称或编号" v-model="query"></label>
-<select aria-label="筛选" v-model="filter"><option value="">全部{{isTask?'类型':'状态'}}</option><option v-if="!isTask" value="bad">所有异常</option>
-<option v-for="(text,key) in (isTask?kinds:statuses)" :value="key" :key="key">{{text}}</option></select></div></div>
-<div class="scroll"><table><thead><tr><th>任务名称</th><th>类型</th>
-<template v-if="isTask"><th>调度周期</th><th>下一次执行</th><th>操作</th></template>
-<template v-else><th>状态</th><th>通过 / 总数</th><th>耗时</th><th>触发时间</th><th>来源</th></template>
-</tr></thead>
-<tbody><tr v-for="t in list" :key="t.id" @click="isTask?edit(t):openRun(t.id)">
-<td><button class="name"><code>#{{t.id}}</code>{{t.name}}</button></td><td><span class="tag">{{kinds[t.kind]}}</span></td>
-<template v-if="isTask"><td>{{t.every?period(t.every):'手动'}}</td><td>{{t.next?fmt(t.next):'—'}}</td>
-<td @click.stop><div class="actions"><button class="link" :disabled="busy(t)" @click="launch(t.id)"><Play/>{{busy(t)?'执行中':'执行'}}</button>
-<button title="编辑任务" class="icon" @click="edit(t)"><Pencil/></button><button class="icon" title="复制任务" @click="edit({...t,id:0,name:t.name+' 副本',every:0})"><Copy/></button>
-<button class="icon" title="删除任务" :disabled="busy(t)" @click="remove(t)"><Trash2/></button></div></td></template>
-<template v-else><td><span class="badge" :class="t.status">{{statuses[t.status]}}</span></td>
-<td>{{t.total?t.passed+' / '+t.total:'—'}}</td><td>{{t.total?duration(t.duration):'—'}}</td><td>{{fmt(t.created)}}</td><td>{{sources[t.source]}}</td></template>
-</tr></tbody></table></div>
-<div v-if="!list.length" class="empty">{{!page?'暂无执行记录，创建任务后选择「保存并执行」。':page===2?'在任务编辑器中填写调度秒数即可启用。':'暂无匹配记录'}}</div>
-</section></main></div>
-<div class="overlay" v-if="editing||detail" @click.self="editing=null;detail=null">
-<section class="drawer" role="dialog" aria-modal="true">
-<div class="row"><h2>{{editing?(editing.id?'编辑任务':'新建任务'):'执行详情 #'+detail.id}}</h2><button class="icon" aria-label="关闭" @click="editing=null;detail=null"><X/></button></div>
-<form v-if="editing" @submit.prevent="save(false)">
-<label v-if="!editing.id">选择模板<select v-model="pick" @change="template"><option v-for="(t,i) in db.templates" :value="i" :key="i">{{t.name}}</option></select></label>
-<label>任务名称<input required maxlength="80" v-model="editing.name"></label>
-<label>周期（秒） · 0 关闭，10 秒起<input type="number" required min="0" max="604800" v-model.number="editing.every"></label>
-<p class="hint">{{tips[editing.kind]}}</p>
-<ConfigFields :kind="editing.kind" v-model:code="code"/>
-<details :open="editing.kind==='spot'||editing.kind==='api'||code.includes('&quot;manual&quot;')"><summary>高级配置 · JSON</summary><textarea spellcheck="false" required v-model="code"></textarea></details>
-<p v-if="problem" class="error">{{problem}}</p>
-<footer><button class="secondary" :disabled="saving">保存</button><button type="button" class="primary" :disabled="saving" @click="save(true)"><Play/>保存并执行</button></footer>
-</form>
-<article v-else>
-<h2>{{detail.name}}</h2><p><span class="badge" :class="detail.status">{{statuses[detail.status]}}</span> {{fmt(detail.created)}} · {{sources[detail.source]}} · {{duration(detail.duration)}}</p>
-<div v-if="!detail.result" class="empty">正在等待执行结果…</div>
-<div class="result" v-for="(r,i) in detail.result" :key="i">
-<b><span :class="['badge',r.errors.length?'failed':'passed']">{{r.errors.length?'失败':'通过'}}</span> {{r.name}}</b>
-<p class="error" v-for="e in r.errors" :key="e">{{e}}</p>
-<template v-if="r.detail?.cases">
-<p v-for="(round,j) in r.detail.reviews" :key="j">第 {{j+1}} 轮 · {{round.score}} 分 · {{round.missing.length?'待补充 '+round.missing.join('、'):'规则项齐全'}}</p>
-<div v-for="(c,n) in r.detail.cases" :key="n" class="hint"><b>{{c.tag}} · {{c.title}}</b><p>操作　{{c.steps}}</p><p>预期　{{c.expected}}</p></div>
-</template>
-<div class="hint" v-else-if="r.detail?.requests">请求 {{r.detail.requests}} 次　失败率 {{(r.detail.failed*100).toFixed(1)}}%　P95 {{r.detail.p95_ms.toFixed(2)}} ms</div>
-<pre v-else-if="r.detail">{{typeof r.detail==='string'?r.detail:JSON.stringify(r.detail,null,2)}}</pre>
-<img v-if="r.image" :src="'data:image/jpeg;base64,'+r.image" alt="视觉差异图">
-</div>
-<details><summary>查看执行时的配置快照</summary><pre>{{JSON.stringify(detail.config,null,2)}}</pre></details>
-<footer><button class="secondary" @click="download"><Download/>导出 JSON</button><button class="primary" :disabled="!detail.result" @click="launch(detail.id,true)"><RefreshCw/>按快照重跑</button></footer>
-</article>
-</section></div><div class="toast" v-if="notice">{{notice}}</div>
-</div>
+  <div class="layout" :class="{ mini }">
+    <div v-if="menu" class="overlay mobile" @click="menu = false"></div>
+    <aside :class="{ show: menu }">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="31" fill="currentColor">
+          <path d="M2 3H31L26 10H2M2 14H23L18 21H2M2 25H15L10 31H2" /></svg
+        ><span>TestForge</span>
+      </div>
+      <label>工作空间</label>
+      <button
+        v-for="([label, icon], i) in nav"
+        :key="label"
+        :title="label"
+        :class="{ active: page === i }"
+        @click="go(i)"
+      >
+        <component :is="icon" /><span>{{ label }}</span
+        ><small v-if="i === 2 && planned.length">{{ planned.length }}</small>
+      </button>
+      <div class="asideEnd">
+        <Database /><span
+          >{{ db.driver === 'mysql' ? 'MySQL' : 'SQLite' }}<small>单机工作空间</small></span
+        >
+      </div>
+    </aside>
+    <div class="work">
+      <header>
+        <button class="mobile icon" aria-label="菜单" @click="menu = true"><Menu /></button
+        ><button class="desktop icon" aria-label="收起导航" @click="mini = !mini">
+          <PanelLeft />
+        </button>
+        <span>测试大牛</span><ChevronRight /><b>{{ nav[page][0] }}</b
+        ><i class="spacer"></i>
+        <span class="online" :class="{ offline: fault }">{{ fault ? '离线' : '服务在线' }}</span
+        ><button aria-label="刷新" class="icon" @click="reload">
+          <RefreshCw :class="{ spin: loading }" />
+        </button>
+      </header>
+      <main>
+        <div v-if="fault" class="error">{{ fault }}</div>
+        <div class="heading">
+          <div>
+            <h1>{{ nav[page][0] }}</h1>
+            <p>
+              {{
+                [
+                  '最近 100 条执行记录 · 每 2 秒自动更新',
+                  '管理用例配置，按任务执行或创建定时计划',
+                  '仅展示已启用周期的任务，周期设为 0 可关闭调度',
+                  '最近 100 条 · 点击记录查看断言和执行快照',
+                ][page]
+              }}
+            </p>
+          </div>
+          <button class="primary" :disabled="!db.templates.length" @click="edit()">
+            <Plus />新建任务
+          </button>
+        </div>
+        <template v-if="page === 0">
+          <div class="metrics">
+            <button
+              v-for="[label, n, unit, icon, tone, to] in metrics"
+              :key="label"
+              class="card metric"
+              @click="go(to, tone === 'red')"
+            >
+              <div>
+                <span>{{ label }}</span
+                ><strong
+                  >{{ n }} <small>{{ unit }}</small></strong
+                >
+              </div>
+              <div class="tile" :class="tone"><component :is="icon" /></div>
+            </button>
+          </div>
+          <div class="charts">
+            <section class="card">
+              <div class="row">
+                <h2>用例执行趋势</h2>
+                <div class="legend"><em></em>通过<em class="bad"></em>失败</div>
+              </div>
+              <div v-if="recent.length" class="plot">
+                <div class="gridlines">
+                  <span v-for="v in [maxCount, maxCount / 2, 0]" :key="v">{{ v }}</span>
+                </div>
+                <button
+                  v-for="r in recent"
+                  :key="r.id"
+                  :title="r.name + ' · ' + r.passed + '/' + r.total"
+                  @click="openRun(r.id)"
+                >
+                  <i
+                    class="bad"
+                    :style="{ height: (100 * (r.total - r.passed)) / maxCount + '%' }"
+                  ></i
+                  ><i :style="{ height: (100 * r.passed) / maxCount + '%' }"></i
+                  ><small>#{{ r.id }}</small>
+                </button>
+              </div>
+              <p class="empty" v-else>跑一次任务后，这里会按执行编号展示通过与失败用例数。</p>
+            </section>
+            <section class="card">
+              <h2>执行通过率</h2>
+              <div class="ringBox">
+                <div
+                  class="ring"
+                  :style="{ '--rate': rate + '%', '--rest': done.length ? '#fa856e' : '#e9edf2' }"
+                >
+                  <div>
+                    <strong>{{ done.length ? rate + '%' : '—' }}</strong
+                    ><small>按执行次数</small>
+                  </div>
+                </div>
+                <div class="counts">
+                  <div>
+                    <em></em>通过 <b>{{ ok }}</b>
+                  </div>
+                  <div>
+                    <em class="bad"></em>异常 <b>{{ done.length - ok }}</b>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </template>
+        <section class="card table">
+          <div class="row">
+            <h2>{{ page === 0 ? '最近执行' : nav[page][0] + ' · ' + list.length }}</h2>
+            <button class="link" v-if="page === 0" @click="go(3)">全部记录 <ArrowRight /></button>
+            <div v-else class="tools">
+              <label class="input"
+                ><Search /><input placeholder="搜索名称或编号" v-model="query"
+              /></label>
+              <select aria-label="筛选" v-model="filter">
+                <option value="">全部{{ isTask ? '类型' : '状态' }}</option>
+                <option v-if="!isTask" value="bad">所有异常</option>
+                <option v-for="(text, key) in isTask ? kinds : statuses" :value="key" :key="key">
+                  {{ text }}
+                </option>
+              </select>
+            </div>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>任务名称</th>
+                  <th>类型</th>
+                  <template v-if="isTask"
+                    ><th>调度周期</th>
+                    <th>下一次执行</th>
+                    <th>操作</th></template
+                  >
+                  <template v-else
+                    ><th>状态</th>
+                    <th>通过 / 总数</th>
+                    <th>耗时</th>
+                    <th>触发时间</th>
+                    <th>来源</th></template
+                  >
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="t in list" :key="t.id" @click="isTask ? edit(t) : openRun(t.id)">
+                  <td>
+                    <button class="name">
+                      <code>#{{ t.id }}</code
+                      >{{ t.name }}
+                    </button>
+                  </td>
+                  <td>
+                    <span class="tag">{{ kinds[t.kind] }}</span>
+                  </td>
+                  <template v-if="isTask"
+                    ><td>{{ t.every ? period(t.every) : '手动' }}</td>
+                    <td>{{ t.next ? fmt(t.next) : '—' }}</td>
+                    <td @click.stop>
+                      <div class="actions">
+                        <button class="link" :disabled="busy(t)" @click="launch(t.id)">
+                          <Play />{{ busy(t) ? '执行中' : '执行' }}
+                        </button>
+                        <button title="编辑任务" class="icon" @click="edit(t)"><Pencil /></button
+                        ><button
+                          class="icon"
+                          title="复制任务"
+                          @click="edit({ ...t, id: 0, name: t.name + ' 副本', every: 0 })"
+                        >
+                          <Copy />
+                        </button>
+                        <button
+                          class="icon"
+                          title="删除任务"
+                          :disabled="busy(t)"
+                          @click="remove(t)"
+                        >
+                          <Trash2 />
+                        </button>
+                      </div></td
+                  ></template>
+                  <template v-else
+                    ><td>
+                      <span class="badge" :class="t.status">{{ statuses[t.status] }}</span>
+                    </td>
+                    <td>{{ t.total ? t.passed + ' / ' + t.total : '—' }}</td>
+                    <td>{{ t.total ? duration(t.duration) : '—' }}</td>
+                    <td>{{ fmt(t.created) }}</td>
+                    <td>{{ sources[t.source] }}</td></template
+                  >
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="!list.length" class="empty">
+            {{
+              !page
+                ? '暂无执行记录，创建任务后选择「保存并执行」。'
+                : page === 2
+                  ? '在任务编辑器中填写调度秒数即可启用。'
+                  : '暂无匹配记录'
+            }}
+          </div>
+        </section>
+      </main>
+    </div>
+    <div
+      class="overlay"
+      v-if="editing || detail"
+      @click.self="closeDrawer"
+    >
+      <section class="drawer" role="dialog" aria-modal="true">
+        <div class="row">
+          <h2>{{ editing ? (editing.id ? '编辑任务' : '新建任务') : '执行详情 #' + detail.id }}</h2>
+          <button
+            class="icon"
+            aria-label="关闭"
+            @click="closeDrawer"
+          >
+            <X />
+          </button>
+        </div>
+        <form v-if="editing" @submit.prevent="save(false)">
+          <label v-if="!editing.id"
+            >选择模板<select v-model="pick" @change="template">
+              <option v-for="(t, i) in db.templates" :value="i" :key="i">{{ t.name }}</option>
+            </select></label
+          >
+          <label>任务名称<input required maxlength="80" v-model="editing.name" /></label>
+          <label
+            >周期（秒） · 0 关闭，10 秒起<input
+              type="number"
+              required
+              min="0"
+              max="604800"
+              v-model.number="editing.every"
+          /></label>
+          <p class="hint">{{ tips[editing.kind] }}</p>
+          <ConfigFields :kind="editing.kind" v-model:code="code" />
+          <details
+            :open="
+              editing.kind === 'spot' ||
+              editing.kind === 'api' ||
+              code.includes('&quot;manual&quot;')
+            "
+          >
+            <summary>高级配置 · JSON</summary>
+            <textarea spellcheck="false" required v-model="code"></textarea>
+          </details>
+          <p v-if="problem" class="error">{{ problem }}</p>
+          <footer>
+            <button class="secondary" :disabled="saving">保存</button
+            ><button type="button" class="primary" :disabled="saving" @click="save(true)">
+              <Play />保存并执行
+            </button>
+          </footer>
+        </form>
+        <article v-else>
+          <h2>{{ detail.name }}</h2>
+          <p>
+            <span class="badge" :class="detail.status">{{ statuses[detail.status] }}</span>
+            {{ fmt(detail.created) }} · {{ sources[detail.source] }} ·
+            {{ duration(detail.duration) }}
+          </p>
+          <div v-if="!detail.result" class="empty">正在等待执行结果…</div>
+          <div class="result" v-for="(r, i) in detail.result" :key="i">
+            <b
+              ><span :class="['badge', r.errors.length ? 'failed' : 'passed']">{{
+                r.errors.length ? '失败' : '通过'
+              }}</span>
+              {{ r.name }}</b
+            >
+            <p class="error" v-for="e in r.errors" :key="e">{{ e }}</p>
+            <template v-if="r.detail?.cases">
+              <p v-for="(round, j) in r.detail.reviews" :key="j">
+                第 {{ j + 1 }} 轮 · {{ round.score }} 分 ·
+                {{ round.missing.length ? '待补充 ' + round.missing.join('、') : '规则项齐全' }}
+              </p>
+              <div v-for="(c, n) in r.detail.cases" :key="n" class="hint">
+                <b>{{ c.tag }} · {{ c.title }}</b>
+                <p>操作　{{ c.steps }}</p>
+                <p>预期　{{ c.expected }}</p>
+              </div>
+            </template>
+            <div class="hint" v-else-if="r.detail?.requests">
+              请求 {{ r.detail.requests }} 次　失败率 {{ (r.detail.failed * 100).toFixed(1) }}%　P95
+              {{ r.detail.p95_ms.toFixed(2) }} ms
+            </div>
+            <pre v-else-if="r.detail">{{
+              typeof r.detail === 'string' ? r.detail : JSON.stringify(r.detail, null, 2)
+            }}</pre>
+            <img v-if="r.image" :src="'data:image/jpeg;base64,' + r.image" alt="视觉差异图" />
+          </div>
+          <details>
+            <summary>查看执行时的配置快照</summary>
+            <pre>{{ JSON.stringify(detail.config, null, 2) }}</pre>
+          </details>
+          <footer>
+            <button class="secondary" @click="download"><Download />导出 JSON</button
+            ><button class="primary" :disabled="!detail.result" @click="launch(detail.id, true)">
+              <RefreshCw />按快照重跑
+            </button>
+          </footer>
+        </article>
+      </section>
+    </div>
+    <div class="toast" v-if="notice">{{ notice }}</div>
+  </div>
 </template>

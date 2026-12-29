@@ -68,5 +68,7 @@ jobs:
           PY
       - name: Run protocol integrations
         run: docker compose exec -T console python -m dashboard.integrations -v
+      - name: Check the task lifecycle in Chromium
+        run: docker compose exec -T -w /tmp -e TF_TEST_URL=http://127.0.0.1:8716 console python /app/dashboard/smoke.py
       - if: always()
         run: docker compose down -v
