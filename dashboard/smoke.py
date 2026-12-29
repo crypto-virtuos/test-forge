@@ -54,6 +54,13 @@ with sync_playwright() as pw:
     page.get_by_text("按快照重跑").click()
     expect(page.locator(".drawer h2").first).not_to_have_text(prior)
     expect(page.locator(".result")).to_contain_text("成交 ID 为空或重复")
+    page.get_by_label("关闭").click()
+    page.locator("aside button").last.click()
+    expect(page.locator(".machine-grid").first).to_be_visible(timeout=10000)
+    page.get_by_text("新建压测", exact=True).click()
+    page.get_by_label("持续秒数").fill("2")
+    page.get_by_text("保存并执行").click()
+    expect(page.locator(".drawer .readings")).to_be_visible(timeout=30000)
     assert not errors, errors
     browser.close()
     print("UI smoke passed")

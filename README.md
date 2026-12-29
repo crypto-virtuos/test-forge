@@ -29,7 +29,7 @@ python3.12 -m venv .venv
 | App 自动化 | [Appium Android / iOS 元素冒烟](platforms/special.py)，需要测试设备 |
 | 视觉回归 | [本地 PNG 设计稿 MCP](platforms/design_mcp.py) · Playwright · OpenCV |
 | 交易专项 | WebSocket 连续性、接口回归和现货对账 |
-| 性能 | [k6 只读负载](dashboard/load.js) · [Grafana 面板](deploy/grafana/panels/quality.json) |
+| 性能 | [性能实验室](docs/performance.md) · 机器预检、恒定 / 阶梯 / 突增压测、资源曲线与基线对比 · [Grafana 面板](deploy/grafana/panels/quality.json) |
 | 部署 | [Docker Compose](compose.yaml) · [Kubernetes 单副本清单](deploy/kubernetes.yaml) |
 
 k6 需单独安装。仅供可信环境使用，未提供公网登录或权限管理。外部服务与真机配置详见 [平台手册](docs/platform.md)。

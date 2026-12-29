@@ -45,7 +45,7 @@ python3.12 -m venv .venv
 - Appium 创建 UiAutomator2 或 XCUITest 会话，按 accessibility id 检查可见性和文本，最后退出会话。准备 Android SDK 或 macOS 上的 Xcode、对应驱动和已授权测试设备。用实际设备的 appium:udid 及 appium:appPackage、appium:appActivity 或 appium:bundleId 填充能力。未包含设备农场或任意步骤录制。
 - 视觉回归通过本地 stdio MCP 的 design_reference 工具读已导出的 PNG，将页面固定为同尺寸，用 OpenCV 标记任一颜色通道变化超过 24 的像素并计算占比。未直连 Figma 云服务，动态区域需自行准备稳定数据。截图包含页面内容，请使用脱敏页面。
 - WebSocket 验证递增序号。演示模式启动真实本地 WebSocket 服务，configured 模式按 sequence 数组长度接收指定条数，仅支持无需订阅的推送。实际交易所增量盘口需按其协议另写适配器。
-- k6 仅压测本机临时 Mock 订单 GET。每个虚拟用户间隔 200 ms，限制 1–5 VU、1–30 秒，零失败且 P95 不超过配置值才通过。Go 管理队列与超时，Grafana 从 MySQL 的已完成结果读取每轮统计。此数据不能用来估计真实交易所吞吐量。
+- [性能实验室](performance.md) 支持本地 Mock 订单、余额和健康检查，1–20 VU、1–60 秒。机器预检通过后执行 k6，按 P95、失败率与吞吐量验收。Grafana 从 MySQL 读取已完成结果。
 
 ## 数据链路
 

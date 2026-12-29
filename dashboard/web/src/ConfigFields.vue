@@ -45,9 +45,16 @@ const specs = {
     ['max_ratio', '最大差异比例（0–1）', 'number'],
   ],
   load: [
-    ['vus', '并发用户', 'number'],
-    ['seconds', '持续秒数', 'number'],
+    ['mode', '负载模式', ['steady', 'step', 'spike']],
+    ['route', '本机只读接口', ['order', 'balance', 'health']],
+    ['vus', '峰值并发（1–20 VU）', 'number'],
+    ['seconds', '持续秒数（1–60）', 'number'],
     ['p95_ms', 'P95 上限 ms', 'number'],
+    ['min_rps', '最低吞吐量 RPS', 'number'],
+    ['max_fail_pct', '允许失败率 %', 'number'],
+    ['min_cores', '执行机 · 最少可用逻辑核', 'number'],
+    ['min_ram', '执行机 · 最少内存 GiB', 'number'],
+    ['min_free', '执行机 · 最少空闲磁盘 GiB', 'number'],
   ],
   ws: [
     ['source', '推送来源', ['demo', 'configured']],
@@ -55,6 +62,12 @@ const specs = {
   ],
 }
 const labels = {
+  steady: '恒定负载',
+  step: '阶梯加压',
+  spike: '突增与恢复',
+  order: '订单查询',
+  balance: '资产余额',
+  health: '健康检查',
   demo: '本地演示',
   configured: '已配置的环境',
   rules: '离线规则',

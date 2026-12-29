@@ -86,7 +86,18 @@
   {
     "name": "订单查询 · k6 负载测试",
     "kind": "load",
-    "config": { "vus": 2, "seconds": 5, "p95_ms": 200 }
+    "config": {
+      "mode": "steady",
+      "route": "order",
+      "vus": 4,
+      "seconds": 10,
+      "p95_ms": 200,
+      "min_rps": 0,
+      "max_fail_pct": 0,
+      "min_cores": 0,
+      "min_ram": 0,
+      "min_free": 0
+    }
   },
   {
     "name": "故障演示 · 重复成交",

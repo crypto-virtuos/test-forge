@@ -2,13 +2,9 @@
 from contextlib import nullcontext
 import json
 import os
-import shutil
-import subprocess
-import tempfile
 import threading
-from pathlib import Path
 
-from platforms.mock_server.server import mock_server
+from platforms.performance import load
 
 
 def app(cfg):
@@ -60,23 +56,3 @@ def sequence(cfg):
                 server.shutdown()
     errors = [f"序列不连续 {a} → {b}" for a, b in zip(seq, seq[1:]) if b != a + 1]
     return [{"name": "WebSocket 推送连续性", "detail": seq, "errors": errors}]
-
-
-def load(cfg):
-    vus, seconds, limit = [int(cfg[k]) for k in ("vus", "seconds", "p95_ms")]
-    if not (1 <= vus <= 5 and 1 <= seconds <= 30 and 1 <= limit <= 10000):
-        raise ValueError("限制为 1–5 VU、1–30 秒、1–10000 ms")
-    k6 = os.getenv("TF_K6") or shutil.which("k6")
-    if not k6:
-        raise ValueError("未安装 k6，请配置 TF_K6")
-    with mock_server() as url, tempfile.TemporaryDirectory() as tmp:
-        summary = Path(tmp) / "result.json"
-        env = {"PATH": os.environ["PATH"], "HOME": tmp, "URL": url, "REPORT": str(summary),
-               "VUS": str(vus), "SECONDS_TF": str(seconds), "K6_NO_USAGE_REPORT": "true"}
-        proc = subprocess.run([k6, "run", "dashboard/load.js"], capture_output=True, timeout=45, env=env)
-        if proc.returncode or not summary.exists():
-            raise ValueError("k6 执行失败，请检查版本与运行路径")
-        stats = json.loads(summary.read_text())
-    ok = stats["requests"] > 0 and stats["p95_ms"] <= limit and stats["failed"] == 0
-    return [{"name": f"只读负载 · {vus} VU / {seconds}s", "detail": stats,
-             "errors": [] if ok else ["请求失败或 P95 超限"]}]

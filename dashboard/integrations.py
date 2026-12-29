@@ -107,7 +107,16 @@ class Integrations(unittest.TestCase):
                 self.assertFalse(run("visual", baseline="mcp")["errors"])
 
     def test_load(self):
-        self.assertFalse(run("load", seconds=2, p95_ms=1000)["errors"])
+        result = run("load", seconds=2, p95_ms=1000)
+        self.assertFalse(result["errors"])
+        data = result["detail"]
+        self.assertEqual(data["requests"], sum(s["count"] for s in data["series"]))
+        self.assertGreater(data["machine"]["logical"], 0)
+        with patch("platforms.performance.measure") as measure:
+            self.assertTrue(run("load", min_cores=99999)["errors"])
+            measure.assert_not_called()
+        slow = run("load", min_rps=10000, seconds=1)
+        self.assertIn("吞吐量", slow["errors"][0])
 
 
 if __name__ == "__main__":

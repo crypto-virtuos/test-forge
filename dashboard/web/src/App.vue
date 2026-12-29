@@ -1,7 +1,10 @@
 <script setup>
+import Bench from './Bench.vue'
+import LoadResult from './LoadResult.vue'
 import ConfigFields from './ConfigFields.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
+  Gauge,
   LayoutDashboard,
   Layers,
   Clock3,
@@ -30,6 +33,7 @@ const nav = [
   ['测试任务', Layers],
   ['定时计划', Clock3],
   ['执行记录', History],
+  ['性能实验室', Gauge],
 ]
 const kinds = {
   api: '接口回归',
@@ -49,7 +53,7 @@ const tips = {
   visual: 'demo 可修改 shift 模拟按钮偏移。mcp 模式需配置设计稿 PNG 与页面。',
   app: 'Android / iOS · 需 Appium 服务、设备及对应 capabilities',
   ws: 'demo 模拟 WebSocket 推送。configured 接收带 seq 字段的消息。',
-  load: '本地只读 Mock · 最多 5 VU，最长 30 秒，需 k6',
+  load: '本机只读 Mock · 阶梯和突增至少 2 VU、6 秒。资源要求填 0 表示不限制。',
 }
 const statuses = {
   passed: '通过',
@@ -164,6 +168,11 @@ async function refresh() {
     pending = false
   }
 }
+function newTask() {
+  if (page.value !== 4) return edit()
+  const item = db.value.templates.find((t) => t.kind === 'load')
+  edit({ ...item, id: 0, every: 0 })
+}
 function edit(t) {
   const item = t || { ...db.value.templates[0], id: 0, every: 0 }
   if (!item.config) return
@@ -197,6 +206,19 @@ async function save(start) {
       (!Array.isArray(config[t.kind]) || !config[t.kind].length)
     )
       throw Error('至少需要一条用例')
+    if (t.kind === 'load') {
+      if (
+        !Number.isInteger(config.vus) ||
+        config.vus < 1 ||
+        config.vus > 20 ||
+        !Number.isInteger(config.seconds) ||
+        config.seconds < 1 ||
+        config.seconds > 60
+      )
+        throw Error('并发 1–20 VU，持续 1–60 秒，均需整数')
+      if (['step', 'spike'].includes(config.mode) && (config.seconds < 6 || config.vus < 2))
+        throw Error('阶梯或突增至少 2 VU、6 秒')
+    }
     const result = await api('tasks', 'POST', { ...t, config })
     editing.value = null
     go(1)
@@ -322,12 +344,13 @@ onUnmounted(() => {
                   '管理用例配置，按任务执行或创建定时计划',
                   '仅展示已启用周期的任务，周期设为 0 可关闭调度',
                   '最近 100 条 · 点击记录查看断言和执行快照',
+                  '本地只读压测 · 执行机与 Mock 服务共享资源',
                 ][page]
               }}
             </p>
           </div>
-          <button class="primary" :disabled="!db.templates.length" @click="edit()">
-            <Plus />新建任务
+          <button class="primary" :disabled="!db.templates.length" @click="newTask">
+            <Plus />{{ page === 4 ? '新建压测' : '新建任务' }}
           </button>
         </div>
         <template v-if="page === 0">
@@ -397,7 +420,16 @@ onUnmounted(() => {
             </section>
           </div>
         </template>
-        <section class="card table">
+        <Bench
+          v-if="page === 4"
+          :runs="runs"
+          :tasks="tasks"
+          :api="api"
+          @edit="edit"
+          @open="openRun"
+          @launch="launch"
+        />
+        <section v-else class="card table">
           <div class="row">
             <h2>{{ page === 0 ? '最近执行' : nav[page][0] + ' · ' + list.length }}</h2>
             <button class="link" v-if="page === 0" @click="go(3)">全部记录 <ArrowRight /></button>
@@ -496,19 +528,11 @@ onUnmounted(() => {
         </section>
       </main>
     </div>
-    <div
-      class="overlay"
-      v-if="editing || detail"
-      @click.self="closeDrawer"
-    >
+    <div class="overlay" v-if="editing || detail" @click.self="closeDrawer">
       <section class="drawer" role="dialog" aria-modal="true">
         <div class="row">
           <h2>{{ editing ? (editing.id ? '编辑任务' : '新建任务') : '执行详情 #' + detail.id }}</h2>
-          <button
-            class="icon"
-            aria-label="关闭"
-            @click="closeDrawer"
-          >
+          <button class="icon" aria-label="关闭" @click="closeDrawer">
             <X />
           </button>
         </div>
@@ -574,6 +598,7 @@ onUnmounted(() => {
                 <p>预期　{{ c.expected }}</p>
               </div>
             </template>
+            <LoadResult v-else-if="r.detail?.machine" :stats="r.detail" />
             <div class="hint" v-else-if="r.detail?.requests">
               请求 {{ r.detail.requests }} 次　失败率 {{ (r.detail.failed * 100).toFixed(1) }}%　P95
               {{ r.detail.p95_ms.toFixed(2) }} ms
