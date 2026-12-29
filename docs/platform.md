@@ -1,6 +1,6 @@
-# 测试大牛 · 面试演示与部署手册
+# TestForge · 平台配置与部署手册
 
-[首页](../README.md) · [接口用例规范](cases.md) · [模板](../dashboard/templates.json) · [实际集成验收](../dashboard/integrations.py)
+[从零开始](tutorial.md) · [首页](../README.md) · [接口用例规范](cases.md) · [模板](../dashboard/templates.json) · [实际集成验收](../dashboard/integrations.py)
 
 ## 五分钟演示
 
@@ -28,6 +28,7 @@ python3.12 -m venv .venv
 
 | 变量 | 含义 |
 | --- | --- |
+| TF_LOAD_HOSTS | 可选，空格分隔的 2–4 个 SSH 别名。未设置时节点池按本机双进程演示，见[节点配置](performance.md#并行节点池) |
 | TF_MYSQL_DSN | MySQL 数据源，格式为 user:password@tcp(host:3306)/testforge?charset=utf8mb4，提供后优先使用 MySQL |
 | TF_SQLITE | SQLite 文件路径，独立演示可使用不同文件 |
 | TF_PYTHON / TF_K6 / TF_CHROME | 可执行文件路径，默认查找本地环境 |
@@ -70,6 +71,7 @@ flowchart LR
 
 | 接口 | 用途 |
 | --- | --- |
+| GET /api/machine、GET /api/machine?fleet=1 | 获取本机配置或主动探测节点池 |
 | GET /health、GET /api/overview | 数据库可用性、任务和历史摘要 |
 | POST /api/tasks | 新建或按 id 更新任务，字段见模板，every 为秒 |
 | POST /api/tasks/:id/run | 执行当前任务，返回 202 和执行编号 |

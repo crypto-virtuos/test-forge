@@ -55,6 +55,48 @@ const tips = {
   ws: 'demo 模拟 WebSocket 推送。configured 接收带 seq 字段的消息。',
   load: '本机只读 Mock · 阶梯和突增至少 2 VU、6 秒。资源要求填 0 表示不限制。',
 }
+const lessons = {
+  api: [
+    '保留四条默认检查，点击「保存并执行」。',
+    '未知订单返回 404 也应通过，因为用例预期就是 404。',
+    '试将第一条预期状态码改为 201，查看失败详情，再恢复为 200。',
+  ],
+  spot: [
+    '核对两笔成交的 ID。故障模板中两笔都是 T1。',
+    '将第二笔改为 T2，保留数量和价格，执行后核对成交 3、撤销 1、冻结 0。',
+    '如需保留原始记录，请先关闭编辑页，回到任务列表复制任务。',
+  ],
+  inspect: [
+    '选本地演示，元素选择器填 #order，预期文案填 BTC/USDT。',
+    '把文案改成 ETH/USDT，关闭外发，查看失败报告中的通知预览。',
+    '恢复原文案。试用定时巡检结束后把周期改回 0。',
+  ],
+  review: [
+    '先用离线规则生成候选，查看每条用例的步骤和预期。',
+    '切换手工模式，补齐正常、异常与权限场景，把验收断言写入预期。',
+    '评分检查文本覆盖，仍需人工确认业务逻辑。',
+  ],
+  visual: [
+    '先将偏移设为 0，阈值设为 0.005，运行基线。',
+    '再将偏移改成 40，查看差异标记。0.005 表示允许 0.5% 的像素变化。',
+    '恢复偏移为 0 后复测。外部基准需要同尺寸 PNG 和授权页面。',
+  ],
+  app: [
+    '先启动 Appium，确认设备在线，服务端已配置目标应用。',
+    '使用应用中真实的无障碍标识和预期文本。模板值仅为示例。',
+    '失败时依次检查会话、元素是否可见、文本是否包含预期值。',
+  ],
+  ws: [
+    '本地演示填 101,102,103,104，执行后查看接收序列。',
+    '改为 101,102,104，确认报告标记从 102 到 104 的跳号。',
+    '补回 103 再执行。外部模式只按输入长度决定接收条数。',
+  ],
+  load: [
+    '先选恒定负载、3 VU、15 秒，使用订单查询，保持节点池关闭。',
+    '记录 RPS、失败率和 P95，再选阶梯模式、8 VU、30 秒。',
+    '进入性能实验室选择对比基准。并行模式按节点均分峰值，每节点阶梯或突增至少 2 VU。',
+  ],
+}
 const statuses = {
   passed: '通过',
   failed: '失败',
@@ -179,10 +221,7 @@ function edit(t) {
   editing.value = { ...item }
   code.value = JSON.stringify(item.config, null, 2)
   problem.value = ''
-  pick.value = Math.max(
-    0,
-    db.value.templates.findIndex((v) => v.name === item.name),
-  )
+  pick.value = db.value.templates.findIndex((v) => v.name === item.name && v.kind === item.kind)
 }
 function template() {
   const t = db.value.templates[pick.value]
@@ -325,7 +364,7 @@ onUnmounted(() => {
         ><button class="desktop icon" aria-label="收起导航" @click="mini = !mini">
           <PanelLeft />
         </button>
-        <span>测试大牛</span><ChevronRight /><b>{{ nav[page][0] }}</b
+        <span>TestForge</span><ChevronRight /><b>{{ nav[page][0] }}</b
         ><i class="spacer"></i>
         <span class="online" :class="{ offline: fault }">{{ fault ? '离线' : '服务在线' }}</span
         ><button aria-label="刷新" class="icon" @click="reload">
@@ -539,6 +578,9 @@ onUnmounted(() => {
         <form v-if="editing" @submit.prevent="save(false)">
           <label v-if="!editing.id"
             >选择模板<select v-model="pick" @change="template">
+              <option v-if="pick === -1" disabled :value="-1">
+                保留副本配置 · {{ kinds[editing.kind] || editing.kind }}
+              </option>
               <option v-for="(t, i) in db.templates" :value="i" :key="i">{{ t.name }}</option>
             </select></label
           >
@@ -552,6 +594,12 @@ onUnmounted(() => {
               v-model.number="editing.every"
           /></label>
           <p class="hint">{{ tips[editing.kind] }}</p>
+          <details class="lesson">
+            <summary>第一次使用？查看操作步骤与预期结果</summary>
+            <ol>
+              <li v-for="step in lessons[editing.kind]" :key="step">{{ step }}</li>
+            </ol>
+          </details>
           <ConfigFields :kind="editing.kind" v-model:code="code" />
           <details
             :open="

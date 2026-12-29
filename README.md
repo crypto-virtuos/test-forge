@@ -1,8 +1,22 @@
 # TestForge · 自动化测试工具与质量平台
 
-TestForge 测试大牛将用例配置、定时调度、失败定位与快照复跑放在同一工作台。面向单机演示和本地测试，默认使用模拟数据，无需交易账号。
+TestForge 将用例配置、定时调度、失败定位与快照复跑放在同一工作台。面向单机演示和本地测试，默认使用模拟数据，无需交易账号。
 
-[平台手册与演示脚本](docs/platform.md) · [模板](dashboard/templates.json) · [部署配置](compose.yaml) · [CI 验收](https://github.com/crypto-virtuos/test-forge/actions/workflows/platform.yml)
+[平台配置与部署](docs/platform.md) · [模板](dashboard/templates.json) · [部署配置](compose.yaml) · [CI 验收](https://github.com/crypto-virtuos/test-forge/actions/workflows/platform.yml)
+
+## 第一次使用
+
+[**从安装到出第一份报告，跟着图文教程操作**](docs/tutorial.md) · [八类任务逐项练习](docs/labs.md) · [外部服务接入](docs/connections.md)
+
+| 你的目标 | 推荐入口 | 完成标志 |
+| --- | --- | --- |
+| 只想试跑，不安装前端或数据库 | [Python 快速开始](#快速开始) | 本地 HTML 报告显示 5 项通过 |
+| 想通过网页配置和复测 | [安装与首次运行](docs/tutorial.md) | 在新库定位重复成交，修正副本并通过 |
+| 想学习巡检、对账、评审和 App 测试 | [操作练习](docs/labs.md) | 能主动复现一次失败，并说明断言依据 |
+| 想比较单机与节点池 | [性能实验室](docs/performance.md) | 能读懂硬件预检、P95 和逐秒曲线 |
+| 想部署 MySQL 和 Grafana | [Docker Compose 部署](docs/platform.md#容器与集群) | 能看到数据库健康状态与只读面板 |
+
+管理台只适合可信测试环境。新建任务时展开「第一次使用？查看操作步骤与预期结果」，可以边填参数边对照示例。
 
 ![测试管理平台 · 实际运行截图](docs/dashboard.png)
 
